@@ -812,10 +812,18 @@ grass.instanceMatrix.needsUpdate = true;
 if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 scene.add(grass);
 
-const rockMat = new THREE.MeshStandardMaterial({ color: 0x686b59, roughness: 1 });
+const rockPalette = [0x555b59,0x70746f,0x817e73,0x5d6867,0x8b8679,0x4d5751,0x766b60];
+const rockMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, roughness: 0.88, metalness: 0.015,
+  clearcoat: 0.16, clearcoatRoughness: 0.72
+});
 for(let i=0;i<(48);i++){
   const a=random()*Math.PI*2, r=7+random()*95;
-  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.45+random()*1.15,0),rockMat);
+  const rockGeo=new THREE.DodecahedronGeometry(0.45+random()*1.15,1);
+  const rock=new THREE.Mesh(rockGeo,rockMat.clone());
+  rock.material.color.setHex(rockPalette[Math.floor(random()*rockPalette.length)]);
+  rock.material.roughness=0.78+random()*0.2;
+  rock.material.clearcoat=0.08+random()*0.2;
   const rockX=Math.cos(a)*r, rockZ=Math.sin(a)*r;
   rock.position.set(rockX,Math.sin(rockX*0.055)*1.2+Math.cos(rockZ*0.07)*0.9+Math.sin((rockX+rockZ)*0.025)*1.7+0.15,rockZ);
   rock.scale.y=0.55; rock.rotation.set(random(),random()*3,random()); rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
@@ -854,7 +862,7 @@ forestFloorDetails.add(fallenLeaves);
 
 // Low, irregular moss patches soften the repeated grass/soil pattern.
 const mossGeo = new THREE.SphereGeometry(1, 10, 7);
-const mossMat = new THREE.MeshStandardMaterial({ color: 0x536b35, roughness: 1 });
+const mossMat = new THREE.MeshPhysicalMaterial({ color: 0x536b35, roughness: 0.98, clearcoat: 0.06, clearcoatRoughness: 0.95 });
 const mossPatches = new THREE.InstancedMesh(mossGeo, mossMat, 360);
 const mossDummy = new THREE.Object3D();
 for (let i = 0; i < (360); i++) {
@@ -1182,12 +1190,15 @@ mushroomStems.castShadow = true;
 scene.add(mushroomStems);
 mushroomCaps.forEach((mesh, i) => { mesh.count = mushroomCapCounts[i]; mesh.castShadow = true; scene.add(mesh); });
 
-const dampStoneGeo = new THREE.DodecahedronGeometry(0.22, 1);
-const dampStoneMat = new THREE.MeshStandardMaterial({ color: 0x596052, roughness: 0.96, metalness: 0.01 });
+const dampStoneGeo = new THREE.DodecahedronGeometry(0.22, 2);
+const dampStoneMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, roughness: 0.82, metalness: 0.01,
+  clearcoat: 0.24, clearcoatRoughness: 0.62
+});
 const dampStones = new THREE.InstancedMesh(dampStoneGeo, dampStoneMat, 260);
 const lichenGeo = new THREE.SphereGeometry(0.12, 7, 5);
 const lichenMats = [0x8b9852, 0x657c42, 0xa3a36a].map(color =>
-  new THREE.MeshStandardMaterial({ color, roughness: 1 })
+  new THREE.MeshPhysicalMaterial({ color, roughness: 0.96, clearcoat: 0.04, clearcoatRoughness: 0.95 })
 );
 const lichenMeshes = lichenMats.map(mat => new THREE.InstancedMesh(lichenGeo, mat, 110));
 const lichenCounts = [0, 0, 0];
@@ -1202,7 +1213,10 @@ for (let i = 0; i < 260; i++) {
   groundDetailDummy.rotation.set(random() * 0.3, random() * Math.PI, random() * 0.25);
   groundDetailDummy.scale.set(size, size * (0.45 + random() * 0.35), size * (0.75 + random() * 0.5));
   groundDetailDummy.updateMatrix();
-  dampStones.setMatrixAt(stoneIndex++, groundDetailDummy.matrix);
+  const dampStoneTones = [0x4c5651,0x626b66,0x77776b,0x4d5c61,0x827d70,0x59635a];
+  dampStones.setMatrixAt(stoneIndex, groundDetailDummy.matrix);
+  dampStones.setColorAt(stoneIndex, new THREE.Color(dampStoneTones[Math.floor(random()*dampStoneTones.length)]));
+  stoneIndex++;
   if (random() > 0.28) {
     const tone = Math.floor(random() * lichenMeshes.length);
     const li = lichenCounts[tone]++;
@@ -1349,11 +1363,14 @@ pool.scale.set(1.45, 0.95, 1);
 scene.add(pool);
 
 // Wet riverbanks: layered stones, moss cushions and broken foam at the water edge.
-const bankStoneGeo = new THREE.DodecahedronGeometry(1, 0);
-const bankStoneMat = new THREE.MeshStandardMaterial({ color: 0x777d70, roughness: 0.92 });
+const bankStoneGeo = new THREE.DodecahedronGeometry(1, 1);
+const bankStoneMat = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, roughness: 0.84, metalness: 0.015,
+  clearcoat: 0.2, clearcoatRoughness: 0.68
+});
 const bankStones = new THREE.InstancedMesh(bankStoneGeo, bankStoneMat, 300);
 const bankMossGeo = new THREE.SphereGeometry(1, 7, 5);
-const bankMossMat = new THREE.MeshStandardMaterial({ color: 0x426b3c, roughness: 1 });
+const bankMossMat = new THREE.MeshPhysicalMaterial({ color: 0x426b3c, roughness: 0.96, clearcoat: 0.08, clearcoatRoughness: 0.9 });
 const bankMoss = new THREE.InstancedMesh(bankMossGeo, bankMossMat, 180);
 const bankDummy = new THREE.Object3D();
 let bankStoneIndex = 0, bankMossIndex = 0;
@@ -1371,7 +1388,10 @@ for (let i = 0; i < 150; i++) {
     bankDummy.rotation.set(random() * 0.5, random() * Math.PI, random() * 0.5);
     bankDummy.scale.set(size * (0.9 + random() * 0.5), size * 0.55, size * (0.8 + random() * 0.5));
     bankDummy.updateMatrix();
-    bankStones.setMatrixAt(bankStoneIndex++, bankDummy.matrix);
+    const stoneTone = [0x56615e,0x737a72,0x8b877a,0x5c686b,0x766d61,0x465451];
+    bankStones.setMatrixAt(bankStoneIndex, bankDummy.matrix);
+    bankStones.setColorAt(bankStoneIndex, new THREE.Color(stoneTone[Math.floor(random()*stoneTone.length)]));
+    bankStoneIndex++;
     if (random() < 0.58 && bankMossIndex < 180) {
       bankDummy.position.set(x, terrainHeight(x, z) + size * 0.48, z);
       bankDummy.rotation.set(random() * 0.3, random() * Math.PI, random() * 0.3);
