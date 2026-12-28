@@ -744,7 +744,9 @@ for (let i = 0; i < logCount; i++) {
     );
     ring.position.copy(endpoint);
     ring.position.add(axis.clone().normalize().multiplyScalar(0.027));
-    ring.quaternion.copy(orientation);
+    ring.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 0, 1), axis.clone().normalize()
+    );
     fallenTrunks.add(ring);
   }
 
