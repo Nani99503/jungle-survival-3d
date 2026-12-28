@@ -1,0 +1,142 @@
+import * as THREE from "three";
+
+const mount = document.querySelector("#scene");
+const loading = document.querySelector("#loading");
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x9ab49a);
+scene.fog = new THREE.FogExp2(0x9ab49a, 0.012);
+
+const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+camera.position.set(0, 1.7, 8);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+mount.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xcfe6d0, 0x283322, 1.65));
+const sun = new THREE.DirectionalLight(0xffedc6, 2.2);
+sun.position.set(-35, 65, 25);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
+sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
+sun.shadow.bias = -0.0003;
+scene.add(sun);
+
+const groundGeo = new THREE.PlaneGeometry(260, 260, 100, 100);
+groundGeo.rotateX(-Math.PI / 2);
+const pos = groundGeo.attributes.position;
+for (let i = 0; i < pos.count; i++) {
+  const x = pos.getX(i), z = pos.getZ(i);
+  const h = Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7;
+  pos.setY(i, h);
+}
+groundGeo.computeVertexNormals();
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x536b3c, roughness: 1 }));
+ground.receiveShadow = true;
+scene.add(ground);
+
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x493628, roughness: 1 });
+const leafMats = [0x244c2c, 0x315b32, 0x3f6938, 0x1e4228].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.38, 4.8, 7);
+const crownGeo = new THREE.IcosahedronGeometry(2.5, 1);
+const trees = new THREE.Group();
+scene.add(trees);
+
+let seed = 8341;
+function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+for(let i=0;i<155;i++){
+  const angle = random() * Math.PI * 2;
+  const radius = 9 + random() * 105;
+  const x = Math.cos(angle) * radius;
+  const z = Math.sin(angle) * radius;
+  if(Math.abs(x)<5 && z<7 && z>-18) continue;
+  const scale = 0.75 + random() * 1.15;
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; tree.add(trunk);
+  const crown = new THREE.Mesh(crownGeo, leafMats[Math.floor(random()*leafMats.length)]);
+  crown.position.y = 5.1 * scale; crown.scale.set(1.15*scale, 1.05*scale, 1.15*scale); crown.castShadow = true; tree.add(crown);
+  tree.position.set(x, 0, z); tree.rotation.y = random()*Math.PI; trees.add(tree);
+}
+
+const rockMat = new THREE.MeshStandardMaterial({ color: 0x686b59, roughness: 1 });
+for(let i=0;i<48;i++){
+  const a=random()*Math.PI*2, r=7+random()*95;
+  const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.45+random()*1.15,0),rockMat);
+  rock.position.set(Math.cos(a)*r,0.15,Math.sin(a)*r);
+  rock.scale.y=0.55; rock.rotation.set(random(),random()*3,random()); rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
+}
+
+// Small fern-like plants add detail close to the player.
+const plantMat = new THREE.MeshStandardMaterial({color:0x47743c,roughness:1,side:THREE.DoubleSide});
+for(let i=0;i<90;i++){
+  const a=random()*Math.PI*2, r=4+random()*34, x=Math.cos(a)*r, z=Math.sin(a)*r;
+  const group=new THREE.Group();
+  for(let j=0;j<5;j++){
+    const leaf=new THREE.Mesh(new THREE.ConeGeometry(0.12,1.15,4),plantMat);
+    leaf.position.set(Math.cos(j*1.25)*0.22,0.48,Math.sin(j*1.25)*0.22);
+    leaf.rotation.z=-0.55; leaf.rotation.x=Math.sin(j*1.25)*0.45; group.add(leaf);
+  }
+  group.position.set(x,0,z); group.scale.setScalar(0.65+random()*0.65); scene.add(group);
+}
+
+const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
+const keys = {};
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;});
+addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
+let joyX=0, joyY=0, running=false;
+const joy=document.querySelector("#joystick"), stick=document.querySelector("#stick");
+let joyPointer=null;
+function setJoy(e){
+  const r=joy.getBoundingClientRect(), dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+  const max=35, len=Math.hypot(dx,dy)||1, k=Math.min(1,max/len);
+  joyX=dx*k/max; joyY=dy*k/max; stick.style.transform=`translate(${joyX*35}px,${joyY*35}px)`;
+}
+joy.addEventListener("pointerdown",e=>{joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e);});
+joy.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)setJoy(e);});
+function resetJoy(){joyPointer=null;joyX=joyY=0;stick.style.transform="translate(0,0)";}
+joy.addEventListener("pointerup",resetJoy); joy.addEventListener("pointercancel",resetJoy);
+document.querySelector("#runButton").addEventListener("pointerdown",()=>running=true);
+["pointerup","pointercancel","pointerleave"].forEach(ev=>document.querySelector("#runButton").addEventListener(ev,()=>running=false));
+document.querySelector("#jumpButton").addEventListener("click",()=>{camera.position.y=2.25;setTimeout(()=>camera.position.y=1.7,330);});
+
+let lookPointer=null,lastX=0,lastY=0;
+renderer.domElement.addEventListener("pointerdown",e=>{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
+renderer.domElement.addEventListener("pointermove",e=>{
+  if(e.pointerId!==lookPointer)return;
+  const dx=e.clientX-lastX,dy=e.clientY-lastY;lastX=e.clientX;lastY=e.clientY;
+  player.yaw-=dx*0.004;player.pitch=Math.max(-0.8,Math.min(0.8,player.pitch-dy*0.003));
+});
+renderer.domElement.addEventListener("pointerup",()=>lookPointer=null);
+renderer.domElement.addEventListener("pointercancel",()=>lookPointer=null);
+
+const clock=new THREE.Clock();
+function animate(){
+  requestAnimationFrame(animate);
+  const dt=Math.min(clock.getDelta(),0.04);
+  const forward=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-joyY;
+  const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;
+  const length=Math.hypot(forward,side);
+  const pace=running?9:5;
+  if(length>0.08){
+    const f=forward/Math.max(1,length),s=side/Math.max(1,length);
+    player.x+=(Math.sin(player.yaw)*-f+Math.cos(player.yaw)*s)*pace*dt;
+    player.z+=(Math.cos(player.yaw)*f+Math.sin(player.yaw)*s)*pace*dt;
+  }
+  const terrainY=0.1+Math.sin(player.x*0.055)*1.2+Math.cos(player.z*0.07)*0.9+Math.sin((player.x+player.z)*0.025)*1.7;
+  camera.position.set(player.x,terrainY+1.7,player.z);
+  camera.rotation.order="YXZ";camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+  renderer.render(scene,camera);
+}
+animate();
+setTimeout(()=>loading?.remove(),1600);
+addEventListener("resize",()=>{
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+});
