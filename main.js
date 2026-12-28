@@ -172,17 +172,29 @@ for(let i=0;i<48;i++){
   rock.scale.y=0.55; rock.rotation.set(random(),random()*3,random()); rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
 }
 
-// Small fern-like plants add detail close to the player.
-const plantMat = new THREE.MeshStandardMaterial({color:0x568747,roughness:1,side:THREE.DoubleSide});
-for(let i=0;i<90;i++){
-  const a=random()*Math.PI*2, r=4+random()*34, x=Math.cos(a)*r, z=Math.sin(a)*r;
+// Broad fern leaves replace the old cone-shaped plants that appeared as black spikes.
+const plantMat = new THREE.MeshBasicMaterial({ color: 0x5f9f45, side: THREE.DoubleSide });
+const fernLeafGeometry = new THREE.BufferGeometry();
+fernLeafGeometry.setAttribute("position", new THREE.Float32BufferAttribute([
+  -0.13,0,0, 0.13,0,0, 0.02,0.78,0.13,
+  -0.13,0,0, 0.02,0.78,0.13, -0.02,0.78,-0.13
+],3));
+fernLeafGeometry.setIndex([0,1,2,3,4,5]);
+fernLeafGeometry.computeVertexNormals();
+for(let i=0;i<48;i++){
+  const a=random()*Math.PI*2, r=5+random()*32, x=Math.cos(a)*r, z=Math.sin(a)*r;
   const group=new THREE.Group();
-  for(let j=0;j<5;j++){
-    const leaf=new THREE.Mesh(new THREE.ConeGeometry(0.12,1.15,4),plantMat);
-    leaf.position.set(Math.cos(j*1.25)*0.22,0.48,Math.sin(j*1.25)*0.22);
-    leaf.rotation.z=-0.55; leaf.rotation.x=Math.sin(j*1.25)*0.45; group.add(leaf);
+  const leafCount=4+Math.floor(random()*3);
+  for(let j=0;j<leafCount;j++){
+    const leaf=new THREE.Mesh(fernLeafGeometry,plantMat);
+    leaf.rotation.y=(j/leafCount)*Math.PI*2;
+    leaf.rotation.x=0.12+random()*0.28;
+    leaf.scale.setScalar(0.8+random()*0.35);
+    group.add(leaf);
   }
-  group.position.set(x,terrainHeight(x,z),z); group.scale.setScalar(0.65+random()*0.65); scene.add(group);
+  group.position.set(x,terrainHeight(x,z),z);
+  group.scale.setScalar(0.55+random()*0.45);
+  scene.add(group);
 }
 
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
