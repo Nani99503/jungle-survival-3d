@@ -1499,7 +1499,9 @@ function animate(now = 0) {
   if(jumpHeight===0) jumpVelocity=0;
   camera.position.set(player.x,terrainY+1.7+jumpHeight,player.z);
   camera.rotation.order="YXZ";camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
-  skyUniforms.uTime.value = elapsed;\n  skyDome.position.copy(camera.position);\n  renderer.render(scene,camera);
+  skyUniforms.uTime.value = elapsed;
+  skyDome.position.copy(camera.position);
+  renderer.render(scene,camera);
   if (elapsed - lastMapDraw > 0.16) { drawMiniMap(); lastMapDraw = elapsed; }
 }
 animate();
