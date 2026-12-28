@@ -136,10 +136,10 @@ const grassIndices = [];
 for (let blade = 0; blade < 3; blade++) {
   const angle = blade * (Math.PI * 2 / 3);
   const dx = Math.cos(angle), dz = Math.sin(angle);
-  const sideX = -dz * 0.13, sideZ = dx * 0.13;
+  const sideX = -dz * 0.075, sideZ = dx * 0.075;
   const base = grassPositions.length / 3;
-  const height = 0.38 + blade * 0.10;
-  const lean = 0.12 + blade * 0.035;
+  const height = 0.24 + blade * 0.055;
+  const lean = 0.07 + blade * 0.02;
   grassPositions.push(
     -sideX, 0, -sideZ,
     sideX, 0, sideZ,
@@ -153,7 +153,7 @@ grassGeometry.setIndex(grassIndices);
 grassGeometry.computeVertexNormals();
 // Basic material prevents the blades becoming black under low-angle forest lighting.
 const grassMaterial = new THREE.MeshBasicMaterial({
-  color: 0x70a94c, side: THREE.DoubleSide
+  color: 0x5f8745, side: THREE.DoubleSide
 });
 const grassCount = 1150;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
@@ -168,7 +168,7 @@ for (let i = 0; i < grassCount; i++) {
     grassDummy.position.set(x, -100, z);
     grassDummy.scale.setScalar(0.001);
   } else {
-    const size = 0.72 + random() * 0.65;
+    const size = 0.52 + random() * 0.42;
     grassDummy.position.set(x, terrainHeight(x, z) + 0.015, z);
     grassDummy.rotation.set(0, random() * Math.PI * 2, (random() - 0.5) * 0.12);
     grassDummy.scale.set(size, size, size);
