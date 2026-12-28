@@ -687,6 +687,108 @@ for (let i = 0; i < 125; i++) {
 twigs.instanceMatrix.needsUpdate = true;
 forestFloorDetails.add(twigs);
 
+// Fallen rainforest trunks: bark-covered logs with cut wood ends, broken limbs and moss.
+const fallenTrunks = new THREE.Group();
+scene.add(fallenTrunks);
+const logEndMat = new THREE.MeshStandardMaterial({ color: 0x98704a, roughness: 1 });
+const logRingMat = new THREE.MeshStandardMaterial({ color: 0x5a402c, roughness: 1 });
+const logMossMat = new THREE.MeshStandardMaterial({ color: 0x426b35, roughness: 1 });
+const logCount = 32;
+for (let i = 0; i < logCount; i++) {
+  const angle = random() * Math.PI * 2;
+  const radius = 9 + random() * 69;
+  const x = Math.cos(angle) * radius;
+  const z = Math.sin(angle) * radius;
+  if (Math.abs(x) < 5 && z < 15 && z > -23) continue;
+  const length = 2.8 + random() * 4.8;
+  const logRadius = 0.18 + random() * 0.28;
+  const directionAngle = random() * Math.PI * 2;
+  const start = new THREE.Vector3(
+    x - Math.cos(directionAngle) * length * 0.5,
+    terrainHeight(x, z) + logRadius * 0.78,
+    z - Math.sin(directionAngle) * length * 0.5
+  );
+  const end = new THREE.Vector3(
+    x + Math.cos(directionAngle) * length * 0.5,
+    terrainHeight(x, z) + logRadius * 0.78,
+    z + Math.sin(directionAngle) * length * 0.5
+  );
+  const axis = new THREE.Vector3().subVectors(end, start);
+  const center = start.clone().add(end).multiplyScalar(0.5);
+  const orientation = new THREE.Quaternion().setFromUnitVectors(
+    new THREE.Vector3(0, 1, 0), axis.clone().normalize()
+  );
+  const log = new THREE.Mesh(
+    new THREE.CylinderGeometry(logRadius * 0.78, logRadius, length, 12, 3),
+    trunkMat
+  );
+  log.position.copy(center);
+  log.quaternion.copy(orientation);
+  log.castShadow = true;
+  log.receiveShadow = true;
+  fallenTrunks.add(log);
+
+  // Visible cut ends with subtle concentric growth rings.
+  for (const endpoint of [start, end]) {
+    const cap = new THREE.Mesh(
+      new THREE.CylinderGeometry(logRadius * 0.79, logRadius * 0.79, 0.045, 14),
+      logEndMat
+    );
+    cap.position.copy(endpoint);
+    cap.quaternion.copy(orientation);
+    cap.castShadow = true;
+    fallenTrunks.add(cap);
+    const ring = new THREE.Mesh(
+      new THREE.TorusGeometry(logRadius * 0.43, 0.012, 5, 18),
+      logRingMat
+    );
+    ring.position.copy(endpoint);
+    ring.position.add(axis.clone().normalize().multiplyScalar(0.027));
+    ring.quaternion.copy(orientation);
+    fallenTrunks.add(ring);
+  }
+
+  // Moss grows in uneven patches along the upper surface of damp trunks.
+  const mossCount = 3 + Math.floor(random() * 5);
+  for (let m = 0; m < mossCount; m++) {
+    const t = 0.12 + random() * 0.76;
+    const point = start.clone().lerp(end, t);
+    const sideAngle = directionAngle + Math.PI / 2 + (random() - 0.5) * 1.0;
+    const moss = new THREE.Mesh(
+      new THREE.SphereGeometry(1, 7, 5),
+      logMossMat
+    );
+    moss.position.set(
+      point.x + Math.cos(sideAngle) * logRadius * 0.68,
+      point.y + logRadius * (0.72 + random() * 0.15),
+      point.z + Math.sin(sideAngle) * logRadius * 0.68
+    );
+    moss.scale.set(0.22 + random() * 0.38, 0.045 + random() * 0.035, 0.13 + random() * 0.22);
+    moss.rotation.y = directionAngle;
+    moss.castShadow = true;
+    fallenTrunks.add(moss);
+  }
+
+  // A few snapped branch stubs make the silhouette less manufactured.
+  if (i % 2 === 0) {
+    const t = 0.28 + random() * 0.44;
+    const point = start.clone().lerp(end, t);
+    const stubDirection = new THREE.Vector3(
+      Math.cos(directionAngle + Math.PI / 2) * (0.35 + random() * 0.3),
+      0.35 + random() * 0.35,
+      Math.sin(directionAngle + Math.PI / 2) * (0.35 + random() * 0.3)
+    );
+    const stub = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.035, 0.09, stubDirection.length(), 7),
+      trunkMat
+    );
+    stub.position.copy(point).addScaledVector(stubDirection, 0.5);
+    stub.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), stubDirection.normalize());
+    stub.castShadow = true;
+    fallenTrunks.add(stub);
+  }
+}
+
 // Detailed fern colonies: curved rachises with paired, individually shaped leaflets.
 const fernLeafShape = new THREE.Shape();
 fernLeafShape.moveTo(-0.035, 0);
