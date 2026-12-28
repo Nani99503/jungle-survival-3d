@@ -103,7 +103,7 @@ barkTexture.repeat.set(1.5, 1);
 const trunkMat = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0xc1a184, roughness: 1 });
 const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.96 }));
 const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 10);
-const branchGeo = new THREE.CylinderGeometry(0.075, 0.15, 1.65, 7);
+const branchGeo = new THREE.CylinderGeometry(0.045, 0.095, 0.9, 7);
 const canopyGeo = new THREE.SphereGeometry(1.55, 12, 9);
 const trees = new THREE.Group();
 scene.add(trees);
@@ -120,13 +120,13 @@ for(let i=0;i<155;i++){
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
-  // Three light branches add a more natural silhouette at low mobile cost.
+  // Short, tapered limbs sit beneath the foliage instead of poking through it.
   for (let b = 0; b < 3; b++) {
     const branch = new THREE.Mesh(branchGeo, trunkMat);
     const branchAngle = b * (Math.PI * 2 / 3) + random() * 0.35;
-    branch.position.set(Math.cos(branchAngle) * 0.48 * scale, (3.45 + b * 0.34) * scale, Math.sin(branchAngle) * 0.48 * scale);
-    branch.rotation.z = Math.cos(branchAngle) * 0.9;
-    branch.rotation.x = Math.sin(branchAngle) * 0.9;
+    branch.position.set(Math.cos(branchAngle) * 0.28 * scale, (3.85 + b * 0.16) * scale, Math.sin(branchAngle) * 0.28 * scale);
+    branch.rotation.z = Math.cos(branchAngle) * 0.72;
+    branch.rotation.x = Math.sin(branchAngle) * 0.72;
     branch.scale.setScalar(scale);
     branch.castShadow = true;
     tree.add(branch);
