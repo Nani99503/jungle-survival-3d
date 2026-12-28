@@ -313,14 +313,16 @@ for (let i = 0; i < 22; i++) {
 
 // A winding forest stream adds a landmark and depth without external assets.
 const streamPoints = [
-  new THREE.Vector3(-31, 0, -62),
-  new THREE.Vector3(-23, 0, -45),
-  new THREE.Vector3(-27, 0, -28),
-  new THREE.Vector3(-17, 0, -10),
-  new THREE.Vector3(-21, 0, 10),
-  new THREE.Vector3(-10, 0, 31),
-  new THREE.Vector3(-14, 0, 55),
-  new THREE.Vector3(-4, 0, 78)
+  new THREE.Vector3(15, 0, -72),
+  new THREE.Vector3(10, 0, -54),
+  new THREE.Vector3(13, 0, -37),
+  new THREE.Vector3(7, 0, -22),
+  new THREE.Vector3(1, 0, -7),
+  new THREE.Vector3(-7, 0, 10),
+  new THREE.Vector3(-5, 0, 29),
+  new THREE.Vector3(5, 0, 48),
+  new THREE.Vector3(2, 0, 68),
+  new THREE.Vector3(12, 0, 88)
 ];
 const streamCurve = new THREE.CatmullRomCurve3(streamPoints);
 const streamPositions = [];
@@ -331,7 +333,7 @@ for (let i = 0; i <= streamSegments; i++) {
   const point = streamCurve.getPoint(t);
   const tangent = streamCurve.getTangent(t);
   const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
-  const width = 2.2 + Math.sin(t * Math.PI * 9) * 0.35;
+  const width = 3.7 + Math.sin(t * Math.PI * 7) * 0.55;
   const left = point.clone().addScaledVector(side, width);
   const right = point.clone().addScaledVector(side, -width);
   left.y = terrainHeight(left.x, left.z) + 0.11;
@@ -372,14 +374,14 @@ for (let i = 0; i < 18; i++) {
 }
 
 // A small pool widens the stream at a bend and provides a clear water landmark.
-const poolX = -20, poolZ = -27;
+const poolX = 10, poolZ = -35;
 const pool = new THREE.Mesh(
-  new THREE.CircleGeometry(4.1, 40),
+  new THREE.CircleGeometry(5.4, 48),
   new THREE.MeshStandardMaterial({ color: 0x478f91, roughness: 0.2, metalness: 0.06, transparent: true, opacity: 0.9 })
 );
 pool.rotation.x = -Math.PI / 2;
 pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.13, poolZ);
-pool.scale.set(1.35, 0.78, 1);
+pool.scale.set(1.5, 0.9, 1);
 scene.add(pool);
 
 // Wind gently moves whole tree silhouettes. The motion is intentionally restrained
