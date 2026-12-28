@@ -46,6 +46,113 @@ sun.shadow.normalBias = 0.025;
 sun.shadow.radius = 4;
 scene.add(sun);
 
+// Cinematic canopy light shafts. These soft additive cones suggest sunlight
+// filtering through gaps in the foliage without requiring expensive volumetrics.
+const shaftUniforms = { uTime: { value: 0 } };
+const shaftMaterial = new THREE.ShaderMaterial({
+  uniforms: shaftUniforms,
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  side: THREE.DoubleSide,
+  vertexShader: `
+    varying vec3 vLocal;
+    varying float vHeight;
+    void main() {
+      vLocal = position;
+      vHeight = uv.y;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec3 vLocal;
+    varying float vHeight;
+    void main() {
+      float radiusAtHeight = mix(2.35, 0.10, vHeight);
+      float radial = length(vLocal.xz) / max(radiusAtHeight, 0.001);
+      float softCore = 1.0 - smoothstep(0.12, 1.0, radial);
+      float edgeFade = smoothstep(0.0, 0.16, vHeight) * (1.0 - smoothstep(0.72, 1.0, vHeight));
+      float shimmer = 0.88 + 0.12 * sin(uTime * 0.7 + vLocal.y * 0.22);
+      float alpha = softCore * edgeFade * shimmer * 0.105;
+      vec3 warmLight = vec3(0.78, 0.88, 0.61);
+      gl_FragColor = vec4(warmLight, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const lightShafts = new THREE.Group();
+const shaftLayout = [
+  [-24, 14, -17, -0.18, 0.12],
+  [-11, 15, -30, 0.22, -0.15],
+  [7, 16, -24, -0.14, 0.18],
+  [25, 14, -9, 0.16, -0.12],
+  [-31, 13, 9, -0.12, 0.2],
+  [17, 15, 18, 0.18, 0.1]
+];
+for (const [x, y, z, tiltX, tiltZ] of shaftLayout) {
+  const beam = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.10, 2.35, 23, 14, 1, true),
+    shaftMaterial
+  );
+  beam.position.set(x, y, z);
+  beam.rotation.x = tiltX;
+  beam.rotation.z = tiltZ;
+  lightShafts.add(beam);
+}
+scene.add(lightShafts);
+
+// Fine airborne particles catch the light and add scale to the forest depth.
+const dustCount = 520;
+const dustPositions = new Float32Array(dustCount * 3);
+const dustPhases = new Float32Array(dustCount);
+for (let i = 0; i < dustCount; i++) {
+  const a = i * 2.399963;
+  const radius = 5 + (i % 47) * 0.78;
+  dustPositions[i * 3] = Math.cos(a) * radius;
+  dustPositions[i * 3 + 1] = 0.8 + (i % 19) * 0.48;
+  dustPositions[i * 3 + 2] = Math.sin(a) * radius - 13;
+  dustPhases[i] = (i * 0.6180339) % 1;
+}
+const dustGeometry = new THREE.BufferGeometry();
+dustGeometry.setAttribute("position", new THREE.BufferAttribute(dustPositions, 3));
+dustGeometry.setAttribute("aPhase", new THREE.BufferAttribute(dustPhases, 1));
+const dustMaterial = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 } },
+  transparent: true,
+  depthWrite: false,
+  blending: THREE.AdditiveBlending,
+  vertexShader: `
+    uniform float uTime;
+    attribute float aPhase;
+    varying float vAlpha;
+    void main() {
+      vec3 p = position;
+      p.x += sin(uTime * 0.34 + aPhase * 6.283) * 0.42;
+      p.y += sin(uTime * 0.52 + aPhase * 12.0) * 0.24;
+      p.z += cos(uTime * 0.29 + aPhase * 8.0) * 0.32;
+      vec4 mvPosition = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mvPosition;
+      gl_PointSize = clamp(2.2 * (30.0 / max(1.0, -mvPosition.z)), 1.0, 3.0);
+      vAlpha = 0.22 + 0.28 * (0.5 + 0.5 * sin(uTime * 0.8 + aPhase * 18.0));
+    }
+  `,
+  fragmentShader: `
+    varying float vAlpha;
+    void main() {
+      vec2 p = gl_PointCoord - 0.5;
+      float d = length(p);
+      float glow = 1.0 - smoothstep(0.08, 0.5, d);
+      gl_FragColor = vec4(0.83, 0.91, 0.68, glow * vAlpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const forestDust = new THREE.Points(dustGeometry, dustMaterial);
+scene.add(forestDust);
+
 const groundGeo = new THREE.PlaneGeometry(260, 260, 100, 100);
 groundGeo.rotateX(-Math.PI / 2);
 const pos = groundGeo.attributes.position;
@@ -827,6 +934,8 @@ let lastMapDraw = -1;
 function animate(){
   requestAnimationFrame(animate);
   const elapsed = clock.elapsedTime;
+  shaftUniforms.uTime.value = elapsed;
+  dustMaterial.uniforms.uTime.value = elapsed;
   const dt=Math.min(clock.getDelta(),0.04);
   // Soft canopy sway simulates a light breeze without moving tree bases.
   for (const tree of trees.children) {
