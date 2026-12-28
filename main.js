@@ -353,6 +353,11 @@ function addBranch(tree, start, end, radius, scale) {
 }
 
 
+const rootMossGeo = new THREE.SphereGeometry(1, 8, 5);
+const rootMossMaterials = [0x3c6230, 0x4b7135, 0x5b7d3c, 0x304f2b].map(color =>
+  new THREE.MeshStandardMaterial({ color, roughness: 1 })
+);
+
 function addButtressRoot(tree, start, middle, end, scale) {
   const curve = new THREE.CatmullRomCurve3([start, middle, end]);
   const segments = 7;
@@ -429,6 +434,25 @@ for (let i = 0; i < 190; i++) {
     const rootMid = new THREE.Vector3(Math.cos(a) * reach * 0.58, 0.19 * scale, Math.sin(a) * reach * 0.58);
     const rootEnd = new THREE.Vector3(Math.cos(a) * reach, 0.025 * scale, Math.sin(a) * reach);
     addButtressRoot(tree, rootStart, rootMid, rootEnd, scale);
+
+    // Small irregular moss cushions cling to the shaded upper side of buttress roots.
+    const rootMossMat = rootMossMaterials[Math.floor(random() * rootMossMaterials.length)];
+    for (let patch = 0; patch < 3; patch++) {
+      const t = 0.34 + random() * 0.54;
+      const patchPoint = rootStart.clone().lerp(rootEnd, t);
+      const mossPatch = new THREE.Mesh(rootMossGeo, rootMossMat);
+      mossPatch.position.copy(patchPoint);
+      mossPatch.position.y += 0.035 * scale;
+      mossPatch.rotation.y = a + (random() - 0.5) * 0.8;
+      mossPatch.scale.set(
+        (0.16 + random() * 0.16) * scale,
+        (0.035 + random() * 0.025) * scale,
+        (0.10 + random() * 0.12) * scale
+      );
+      mossPatch.castShadow = true;
+      tree.add(mossPatch);
+    }
+
     // Fine surface roots fork away from the main buttress and settle into the soil.
     if (r % 2 === 0) {
       const forkAngle = a + (random() - 0.5) * 0.75;
@@ -850,6 +874,50 @@ for (let i = 0; i < logCount; i++) {
     stub.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), stubDirection.normalize());
     stub.castShadow = true;
     fallenTrunks.add(stub);
+  }
+}
+
+// Epiphytic climbing vines grow up selected trunks, with small leaf clusters.
+const climbingVines = new THREE.Group();
+scene.add(climbingVines);
+const climbingVineMat = new THREE.MeshStandardMaterial({ color: 0x354f28, roughness: 1 });
+const climbingLeafMat = [0x315f32,0x477b3b,0x5b9148].map(color =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide })
+);
+for (let i = 0; i < 34; i++) {
+  const tree = trees.children[(i * 5 + 7) % trees.children.length];
+  if (!tree) continue;
+  const trunkHeight = tree.children[0]?.geometry?.parameters?.height || 5;
+  const angle = random() * Math.PI * 2;
+  const height = trunkHeight * (0.55 + random() * 0.32);
+  const radius = 0.22 + random() * 0.08;
+  const points = [];
+  for (let p = 0; p <= 8; p++) {
+    const t = p / 8;
+    points.push(new THREE.Vector3(
+      Math.cos(angle + Math.sin(t * 5) * 0.22) * radius,
+      0.35 + t * height,
+      Math.sin(angle + Math.sin(t * 5) * 0.22) * radius
+    ));
+  }
+  const curve = new THREE.CatmullRomCurve3(points);
+  const vine = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.014, 5, false), climbingVineMat);
+  vine.castShadow = true;
+  tree.add(vine);
+  for (let leaf = 0; leaf < 12; leaf++) {
+    const t = 0.12 + leaf * 0.067;
+    const point = curve.getPoint(t);
+    const side = leaf % 2 === 0 ? 1 : -1;
+    const leafMesh = new THREE.Mesh(canopyLeafGeo, climbingLeafMat[leaf % climbingLeafMat.length]);
+    leafMesh.position.copy(point);
+    leafMesh.position.x += Math.cos(angle + Math.PI / 2) * side * (0.16 + random() * 0.08);
+    leafMesh.position.z += Math.sin(angle + Math.PI / 2) * side * (0.16 + random() * 0.08);
+    leafMesh.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0,1,0),
+      new THREE.Vector3(Math.cos(angle + Math.PI/2) * side, 0.35, Math.sin(angle + Math.PI/2) * side).normalize()
+    );
+    leafMesh.scale.set(0.42 + random() * 0.18, 0.48 + random() * 0.22, 0.8);
+    tree.add(leafMesh);
   }
 }
 
