@@ -3,8 +3,8 @@ import * as THREE from "three";
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x9ab49a);
-scene.fog = new THREE.FogExp2(0x9ab49a, 0.012);
+scene.background = new THREE.Color(0x819b83);
+scene.fog = new THREE.FogExp2(0x819b83, 0.009);
 
 const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
 camera.position.set(0, 1.7, 8);
@@ -70,8 +70,8 @@ scene.add(ground);
 
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x493628, roughness: 1 });
 const leafMats = [0x244c2c, 0x315b32, 0x3f6938, 0x1e4228].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
-const trunkGeo = new THREE.CylinderGeometry(0.22, 0.38, 4.8, 7);
-const crownGeo = new THREE.IcosahedronGeometry(2.5, 1);
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 9);
+const canopyGeo = new THREE.SphereGeometry(1.65, 9, 7);
 const trees = new THREE.Group();
 scene.add(trees);
 
@@ -87,8 +87,23 @@ for(let i=0;i<155;i++){
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; tree.add(trunk);
-  const crown = new THREE.Mesh(crownGeo, leafMats[Math.floor(random()*leafMats.length)]);
-  crown.position.y = 5.1 * scale; crown.scale.set(1.15*scale, 1.05*scale, 1.15*scale); crown.castShadow = true; tree.add(crown);
+  // Layered canopy clusters create a fuller tree silhouette than one angular crown.
+  const canopy = new THREE.Group();
+  const canopyParts = [
+    [-1.05, 4.75, 0.05, 1.0],
+    [ 0.95, 4.85, 0.10, 1.02],
+    [ 0.00, 5.65, 0.00, 1.12],
+    [-0.15, 4.95, 1.05, 0.82]
+  ];
+  for (const [cx, cy, cz, size] of canopyParts) {
+    const foliage = new THREE.Mesh(canopyGeo, leafMats[Math.floor(random() * leafMats.length)]);
+    foliage.position.set(cx * scale, cy * scale, cz * scale);
+    foliage.scale.set(size * scale, size * 0.82 * scale, size * scale);
+    foliage.rotation.y = random() * Math.PI;
+    foliage.castShadow = false;
+    canopy.add(foliage);
+  }
+  tree.add(canopy);
   tree.position.set(x, 0, z); tree.rotation.y = random()*Math.PI; trees.add(tree);
 }
 
