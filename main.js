@@ -1540,10 +1540,10 @@ function characterPart(parent,geometry,material,position,scale){
   mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
 function characterCapsule(parent,material,position,radius,length,scale=[1,1,1]){
-  return characterPart(parent,new THREE.CapsuleGeometry(radius,length,8,16),material,position,scale);
+  return characterPart(parent,new THREE.CapsuleGeometry(radius,length,12,32),material,position,scale);
 }
 function characterSphere(parent,material,position,scale){
-  return characterPart(parent,new THREE.SphereGeometry(1,24,18),material,position,scale);
+  return characterPart(parent,new THREE.SphereGeometry(1,40,28),material,position,scale);
 }
 
 // Torso and layered field clothing.
@@ -1557,6 +1557,15 @@ for(let side of [-1,1]){
   characterPart(characterRoot,new THREE.BoxGeometry(0.105,0.15,0.035),shirtDarkMat,[side*0.205,1.12,-0.015]);
   characterPart(characterRoot,new THREE.BoxGeometry(0.07,0.07,0.025),detailMat,[side*0.205,1.12,-0.037]);
 }
+// Rounded shoulder shaping, collar layers and tailored cloth details.
+for(const side of [-1,1]){
+  characterSphere(characterRoot,shirtMat,[side*0.225,1.385,-0.005],[0.125,0.135,0.145]);
+  const sleeveBand=characterPart(characterRoot,new THREE.TorusGeometry(0.078,0.012,10,28),detailMat,[side*0.265,1.075,-0.005]);
+  sleeveBand.rotation.x=Math.PI/2;
+  characterPart(characterRoot,new THREE.BoxGeometry(0.018,0.24,0.012),seamMat,[side*0.205,1.19,-0.205]);
+}
+characterSphere(characterRoot,shirtDarkMat,[0,1.455,-0.115],[0.13,0.055,0.095]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.11,0.018,0.014),detailMat,[0,1.445,-0.207]);
 // Neck and natural-shaped head.
 characterCapsule(characterRoot,skinMat,[0,1.49,-0.005],0.085,0.12,[0.9,1,0.9]);
 characterSphere(characterRoot,skinMat,[0,1.665,-0.025],[0.205,0.255,0.185]);
@@ -1572,6 +1581,7 @@ for(const side of [-1,1]){
   characterSphere(characterRoot,eyeWhiteMat,[side*0.079,1.687,-0.193],[0.043,0.027,0.018]);
   characterSphere(characterRoot,eyeMat,[side*0.079,1.687,-0.209],[0.019,0.022,0.012]);
   characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.018,0.022),hairMat,[side*0.079,1.729,-0.192]);
+  characterSphere(characterRoot,skinLightMat,[side*0.078,1.642,-0.188],[0.052,0.025,0.018]);
 }
 characterSphere(characterRoot,skinLightMat,[0,1.645,-0.219],[0.035,0.048,0.04]);
 characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.012,0.012),hairMat,[0,1.565,-0.203]);
