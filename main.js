@@ -135,6 +135,7 @@ leafTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
 const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a, 0x668d4b, 0x244a2b].map(c => new THREE.MeshStandardMaterial({ map: leafTexture, color: c, roughness: 0.88 }));
 const trunkGeo = new THREE.CylinderGeometry(0.19, 0.46, 5.5, 18, 5);
 const branchGeo = new THREE.CylinderGeometry(0.035, 0.11, 1.05, 9);
+const rootGeo = new THREE.CylinderGeometry(0.055, 0.38, 1.25, 9, 1);
 // Higher-resolution, subtly irregular canopy surfaces catch highlights more naturally.
 const canopyGeo = new THREE.SphereGeometry(1.55, 32, 22);
 {
@@ -163,6 +164,18 @@ for(let i=0;i<190;i++){
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
+  // Flared surface roots break up the straight-cylinder silhouette at ground level.
+  for (let rootIndex = 0; rootIndex < 4; rootIndex++) {
+    const rootAngle = rootIndex * Math.PI * 0.5 + random() * 0.22;
+    const root = new THREE.Mesh(rootGeo, trunkMat);
+    root.position.set(Math.cos(rootAngle) * 0.34 * scale, 0.48 * scale, Math.sin(rootAngle) * 0.34 * scale);
+    root.rotation.z = Math.cos(rootAngle) * 0.72;
+    root.rotation.x = -Math.sin(rootAngle) * 0.72;
+    root.scale.setScalar(scale);
+    root.castShadow = true;
+    root.receiveShadow = true;
+    tree.add(root);
+  }
   // Short, tapered limbs sit beneath the foliage instead of poking through it.
   for (let b = 0; b < 3; b++) {
     const branch = new THREE.Mesh(branchGeo, trunkMat);
@@ -307,6 +320,72 @@ for(let i=0;i<48;i++){
   rock.position.set(rockX,Math.sin(rockX*0.055)*1.2+Math.cos(rockZ*0.07)*0.9+Math.sin((rockX+rockZ)*0.025)*1.7+0.15,rockZ);
   rock.scale.y=0.55; rock.rotation.set(random(),random()*3,random()); rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
 }
+
+
+// Forest-floor detail pass: fallen leaves, moss cushions and small twigs.
+const forestFloorDetails = new THREE.Group();
+scene.add(forestFloorDetails);
+const fallenLeafShape = new THREE.Shape();
+fallenLeafShape.moveTo(0, -0.42);
+fallenLeafShape.quadraticCurveTo(0.24, -0.12, 0.17, 0.2);
+fallenLeafShape.quadraticCurveTo(0.08, 0.43, 0, 0.52);
+fallenLeafShape.quadraticCurveTo(-0.08, 0.43, -0.17, 0.2);
+fallenLeafShape.quadraticCurveTo(-0.24, -0.12, 0, -0.42);
+const fallenLeafGeo = new THREE.ShapeGeometry(fallenLeafShape, 5);
+const fallenLeafMat = new THREE.MeshStandardMaterial({ color: 0x8a7946, roughness: 1, side: THREE.DoubleSide });
+const fallenLeaves = new THREE.InstancedMesh(fallenLeafGeo, fallenLeafMat, 1050);
+const leafDummy = new THREE.Object3D();
+for (let i = 0; i < 1050; i++) {
+  const a = random() * Math.PI * 2, r = 3 + Math.sqrt(random()) * 82;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  leafDummy.position.set(x, terrainHeight(x, z) + 0.035, z);
+  leafDummy.rotation.set(-Math.PI / 2 + (random() - 0.5) * 0.12, random() * Math.PI * 2, (random() - 0.5) * 0.08);
+  const size = 0.18 + random() * 0.28;
+  leafDummy.scale.set(size, size * (0.8 + random() * 0.5), size);
+  leafDummy.updateMatrix();
+  fallenLeaves.setMatrixAt(i, leafDummy.matrix);
+  const leafColors = [0x79633a, 0x9a854e, 0x566b37, 0x6c783e, 0x4b5b32];
+  fallenLeaves.setColorAt(i, new THREE.Color(leafColors[Math.floor(random() * leafColors.length)]));
+}
+fallenLeaves.instanceMatrix.needsUpdate = true;
+if (fallenLeaves.instanceColor) fallenLeaves.instanceColor.needsUpdate = true;
+forestFloorDetails.add(fallenLeaves);
+
+// Low, irregular moss patches soften the repeated grass/soil pattern.
+const mossGeo = new THREE.SphereGeometry(1, 10, 7);
+const mossMat = new THREE.MeshStandardMaterial({ color: 0x536b35, roughness: 1 });
+const mossPatches = new THREE.InstancedMesh(mossGeo, mossMat, 360);
+const mossDummy = new THREE.Object3D();
+for (let i = 0; i < 360; i++) {
+  const a = random() * Math.PI * 2, r = 4 + Math.sqrt(random()) * 88;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  mossDummy.position.set(x, terrainHeight(x, z) + 0.025, z);
+  mossDummy.rotation.y = random() * Math.PI;
+  mossDummy.scale.set(0.35 + random() * 0.8, 0.018 + random() * 0.018, 0.22 + random() * 0.55);
+  mossDummy.updateMatrix();
+  mossPatches.setMatrixAt(i, mossDummy.matrix);
+  mossPatches.setColorAt(i, new THREE.Color().setHSL(0.22 + random() * 0.07, 0.28 + random() * 0.2, 0.2 + random() * 0.12));
+}
+mossPatches.instanceMatrix.needsUpdate = true;
+if (mossPatches.instanceColor) mossPatches.instanceColor.needsUpdate = true;
+forestFloorDetails.add(mossPatches);
+
+// Thin fallen branches add scale cues and natural clutter without heavy geometry.
+const twigGeo = new THREE.CylinderGeometry(0.018, 0.028, 1.1, 5);
+const twigMat = new THREE.MeshStandardMaterial({ color: 0x493626, roughness: 1 });
+const twigs = new THREE.InstancedMesh(twigGeo, twigMat, 125);
+const twigDummy = new THREE.Object3D();
+for (let i = 0; i < 125; i++) {
+  const a = random() * Math.PI * 2, r = 5 + Math.sqrt(random()) * 84;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  twigDummy.position.set(x, terrainHeight(x, z) + 0.055, z);
+  twigDummy.rotation.set(Math.PI / 2 + (random() - 0.5) * 0.2, random() * Math.PI * 2, (random() - 0.5) * 0.2);
+  twigDummy.scale.setScalar(0.35 + random() * 0.75);
+  twigDummy.updateMatrix();
+  twigs.setMatrixAt(i, twigDummy.matrix);
+}
+twigs.instanceMatrix.needsUpdate = true;
+forestFloorDetails.add(twigs);
 
 // Broad fern leaves replace the old cone-shaped plants that appeared as black spikes.
 const plantMat = new THREE.MeshBasicMaterial({ color: 0x5f9f45, side: THREE.DoubleSide });
