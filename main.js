@@ -1587,6 +1587,86 @@ flashlight.add(flashlightGlow);
 scene.add(playerVisual);
 
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
+
+// Dynamic weather: clear skies, tropical rain and a stronger monsoon squall.
+// The rain is a single GPU point layer; forest geometry and vegetation counts stay unchanged.
+const weatherButton = document.querySelector("#weatherButton");
+const weatherModes = ["CLEAR", "RAIN", "STORM"];
+let weatherModeIndex = 0;
+let windStrength = 1;
+const weatherRainCount = 1900;
+const weatherRainPositions = new Float32Array(weatherRainCount * 3);
+for (let i = 0; i < weatherRainCount; i++) {
+  const a = i * 2.399963;
+  const radius = 3 + (i % 31) * 0.48;
+  weatherRainPositions[i * 3] = Math.cos(a) * radius;
+  weatherRainPositions[i * 3 + 1] = (i % 97) * 0.255;
+  weatherRainPositions[i * 3 + 2] = Math.sin(a) * radius;
+}
+const weatherRainGeometry = new THREE.BufferGeometry();
+weatherRainGeometry.setAttribute("position", new THREE.BufferAttribute(weatherRainPositions, 3));
+const weatherRainMaterial = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 }, uOpacity: { value: 0 } },
+  transparent: true, depthWrite: false, blending: THREE.NormalBlending,
+  vertexShader: `
+    uniform float uTime;
+    uniform float uOpacity;
+    varying float vAlpha;
+    void main() {
+      vec3 p = position;
+      p.y = mod(p.y - uTime * 20.0, 25.0) - 1.0;
+      p.x += sin(uTime * 0.7 + position.z) * 0.65 - uTime * 0.9;
+      p.z += uTime * 1.4;
+      vec4 mv = modelViewMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * mv;
+      gl_PointSize = clamp(2.0 * (28.0 / max(1.0, -mv.z)), 1.1, 2.8);
+      vAlpha = uOpacity * (0.55 + 0.45 * fract(position.y * 0.37));
+    }
+  `,
+  fragmentShader: `
+    varying float vAlpha;
+    void main() {
+      vec2 p = gl_PointCoord - 0.5;
+      float streak = smoothstep(0.48, 0.05, abs(p.x)) * smoothstep(0.5, 0.0, abs(p.y));
+      gl_FragColor = vec4(0.68, 0.82, 0.88, streak * vAlpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const weatherRain = new THREE.Points(weatherRainGeometry, weatherRainMaterial);
+weatherRain.frustumCulled = false;
+weatherRain.visible = false;
+scene.add(weatherRain);
+
+// Small expanding rings appear around the player during rain to suggest ground impacts.
+const groundSplashCount = 72;
+const groundSplashGeo = new THREE.TorusGeometry(0.12, 0.018, 5, 12);
+const groundSplashMat = new THREE.MeshBasicMaterial({
+  color: 0xb5d5d8, transparent: true, opacity: 0.0, depthWrite: false
+});
+const groundSplashes = new THREE.InstancedMesh(groundSplashGeo, groundSplashMat, groundSplashCount);
+groundSplashes.frustumCulled = false;
+const splashDummy = new THREE.Object3D();
+const groundSplashData = Array.from({length:groundSplashCount},(_,i)=>({
+  angle:i*2.399963, radius:2.5+(i%9)*0.72, phase:(i*0.173)%1
+}));
+for(let i=0;i<groundSplashCount;i++){
+  splashDummy.position.set(0,-100,0); splashDummy.scale.setScalar(0.001);
+  splashDummy.updateMatrix(); groundSplashes.setMatrixAt(i,splashDummy.matrix);
+}
+scene.add(groundSplashes);
+function cycleWeather(){
+  weatherModeIndex=(weatherModeIndex+1)%weatherModes.length;
+  const mode=weatherModes[weatherModeIndex];
+  weatherRain.visible=mode!=="CLEAR";
+  weatherButton.textContent="SKY: "+mode;
+  weatherButton.classList.toggle("active",mode!=="CLEAR");
+  hint.textContent=mode==="CLEAR"?"WEATHER CLEARED":mode==="RAIN"?"TROPICAL RAIN · WATCH YOUR STEP":"MONSOON SQUALL · STRONG WIND";
+  hintResetToken++;
+}
+weatherButton?.addEventListener("click",cycleWeather);
+
 const keys = {};
 addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;});
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
@@ -1747,12 +1827,12 @@ function animate(now = 0) {
   }
   // Soft canopy sway simulates a light breeze without moving tree bases.
   for (const tree of trees.children) {
-    tree.rotation.z = Math.sin(elapsed * 0.72 + tree.userData.windPhase) * tree.userData.windAmount;
-    tree.rotation.x = Math.cos(elapsed * 0.53 + tree.userData.windPhase * 1.3) * tree.userData.windAmount * 0.42;
+    tree.rotation.z = Math.sin(elapsed * (0.72 + windStrength * 0.18) + tree.userData.windPhase) * tree.userData.windAmount * windStrength;
+    tree.rotation.x = Math.cos(elapsed * (0.53 + windStrength * 0.14) + tree.userData.windPhase * 1.3) * tree.userData.windAmount * 0.42 * windStrength;
   }
   for (const fern of fernColonies.children) {
-    fern.rotation.x = Math.sin(elapsed * 1.05 + fern.userData.windPhase) * fern.userData.windAmount;
-    fern.rotation.z = Math.cos(elapsed * 0.82 + fern.userData.windPhase) * fern.userData.windAmount * 0.7;
+    fern.rotation.x = Math.sin(elapsed * (1.05 + windStrength * 0.22) + fern.userData.windPhase) * fern.userData.windAmount * windStrength;
+    fern.rotation.z = Math.cos(elapsed * (0.82 + windStrength * 0.18) + fern.userData.windPhase) * fern.userData.windAmount * 0.7 * windStrength;
   }
   // Water shader and drifting ripple rings animate together along the stream.
   waterUniforms.uTime.value = elapsed;
@@ -1798,6 +1878,29 @@ function animate(now = 0) {
     ring.scale.set(size, size, size);
     ring.material.opacity = 0.24 * (1 - pulse);
   }
+  const weatherMode = weatherModes[weatherModeIndex];
+  windStrength = weatherMode==="STORM" ? 2.15 : weatherMode==="RAIN" ? 1.42 : 1.0;
+  weatherRain.position.set(player.x, terrainHeight(player.x,player.z)+1.0, player.z);
+  weatherRainMaterial.uniforms.uTime.value = elapsed;
+  weatherRainMaterial.uniforms.uOpacity.value = weatherMode==="STORM" ? 0.78 : weatherMode==="RAIN" ? 0.48 : 0.0;
+  const targetFog = weatherMode==="STORM" ? 0.015 : weatherMode==="RAIN" ? 0.011 : 0.0085;
+  scene.fog.density = THREE.MathUtils.damp(scene.fog.density,targetFog,1.8,dt);
+  groundSplashes.visible = weatherMode!=="CLEAR";
+  groundSplashMat.opacity = weatherMode==="STORM" ? 0.48 : 0.28;
+  for(let i=0;i<groundSplashCount;i++){
+    const splash=groundSplashData[i];
+    const phase=(elapsed*1.35+splash.phase)%1;
+    const a=splash.angle+elapsed*0.035;
+    const x=player.x+Math.cos(a)*splash.radius;
+    const z=player.z+Math.sin(a)*splash.radius;
+    splashDummy.position.set(x,terrainHeight(x,z)+0.045,z);
+    splashDummy.rotation.set(-Math.PI/2,0,0);
+    const size=0.25+phase*0.8;
+    splashDummy.scale.set(size,size,size);
+    splashDummy.updateMatrix();
+    groundSplashes.setMatrixAt(i,splashDummy.matrix);
+  }
+  groundSplashes.instanceMatrix.needsUpdate=true;
   const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyY;
   const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;
   const length=Math.hypot(forward,side);
