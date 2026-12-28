@@ -976,12 +976,12 @@ const fernLeafMats = [0x315f32,0x477b3b,0x5b9148,0x729f50].map(color =>
 const fernStemMat = new THREE.MeshStandardMaterial({ color: 0x536c36, roughness: 1 });
 const fernColonies = new THREE.Group();
 scene.add(fernColonies);
-for (let i = 0; i < 58; i++) {
+for (let i = 0; i < (isMobileDevice ? 20 : 58); i++) {
   const a = random() * Math.PI * 2;
   const r = 5 + Math.sqrt(random()) * 39;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   const fern = new THREE.Group();
-  const frondCount = 4 + Math.floor(random() * 3);
+  const frondCount = isMobileDevice ? 3 : 4 + Math.floor(random() * 3);
   for (let f = 0; f < frondCount; f++) {
     const angle = (f / frondCount) * Math.PI * 2 + random() * 0.45;
     const length = 0.72 + random() * 0.72;
@@ -996,7 +996,7 @@ for (let i = 0; i < 58; i++) {
     fern.add(stem);
 
     // Alternating leaflets form a feathered fern silhouette along each curved frond.
-    for (let pair = 0; pair < 7; pair++) {
+    for (let pair = 0; pair < (isMobileDevice ? 4 : 7); pair++) {
       const t = 0.18 + pair * 0.105;
       const center = direction.clone().multiplyScalar(t);
       const taper = 1 - t * 0.72;
@@ -1030,11 +1030,11 @@ for (let i = 0; i < 58; i++) {
 // Broadleaf ground plants and tiny flowering accents break up repeated grass tufts.
 const broadLeafMat = new THREE.MeshStandardMaterial({ color: 0x477c3c, roughness: 1, side: THREE.DoubleSide });
 const broadLeafGeo = new THREE.PlaneGeometry(.22, .72);
-for (let i = 0; i < 34; i++) {
+for (let i = 0; i < (isMobileDevice ? 12 : 34); i++) {
   const a = random() * Math.PI * 2, r = 6 + random() * 34;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   const plant = new THREE.Group();
-  for (let j = 0; j < 4; j++) {
+  for (let j = 0; j < (isMobileDevice ? 3 : 4); j++) {
     const leaf = new THREE.Mesh(broadLeafGeo, broadLeafMat);
     leaf.position.set((random() - .5) * .18, .25 + random() * .18, (random() - .5) * .18);
     leaf.rotation.set(-.25 - random() * .35, j * Math.PI / 2, (random() - .5) * .35);
@@ -1047,7 +1047,7 @@ for (let i = 0; i < 34; i++) {
 }
 const flowerStemMat = new THREE.MeshStandardMaterial({ color: 0x587d39, roughness: 1 });
 const flowerPetalMat = new THREE.MeshStandardMaterial({ color: 0xd2c879, roughness: 1, side: THREE.DoubleSide });
-for (let i = 0; i < 22; i++) {
+for (let i = 0; i < (isMobileDevice ? 10 : 22); i++) {
   const a = random() * Math.PI * 2, r = 9 + random() * 38;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   const flower = new THREE.Group();
