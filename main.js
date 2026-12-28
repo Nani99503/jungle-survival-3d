@@ -136,24 +136,6 @@ const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a, 0x668d4b, 0x
 const trunkGeo = new THREE.CylinderGeometry(0.19, 0.46, 5.5, 18, 5);
 const branchGeo = new THREE.CylinderGeometry(0.035, 0.11, 1.05, 9);
 const rootGeo = new THREE.CylinderGeometry(0.055, 0.38, 1.25, 9, 1);
-// Higher-resolution, subtly irregular canopy surfaces catch highlights more naturally.
-const canopyGeo = new THREE.SphereGeometry(1.55, 32, 22);
-{
-  const p = canopyGeo.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const wave = Math.sin(x * 4.1 + z * 2.7) * Math.cos(y * 3.7 - z * 3.2);
-    const radius = 1 + wave * 0.075 + Math.sin(y * 7 + x * 3) * 0.026 + Math.sin(z * 11 + y * 4) * 0.012;
-    p.setXYZ(i, x * radius, y * radius, z * radius);
-  }
-  p.needsUpdate = true;
-  canopyGeo.computeVertexNormals();
-}
-const trees = new THREE.Group();
-scene.add(trees);
-
-let seed = 8341;
-function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 // Natural tree architecture: irregular limbs, fine twigs and dense individual leaves.
 const canopyLeafGeo = new THREE.BufferGeometry();
 const leafVertices = [], leafUvs = [], leafIndices = [];
