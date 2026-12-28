@@ -71,7 +71,7 @@ scene.add(ground);
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x493628, roughness: 1 });
 const leafMats = [0x244c2c, 0x315b32, 0x3f6938, 0x1e4228].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
 const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 9);
-const canopyGeo = new THREE.SphereGeometry(1.65, 9, 7);
+const canopyGeo = new THREE.SphereGeometry(1.55, 12, 9);
 const trees = new THREE.Group();
 scene.add(trees);
 
@@ -93,7 +93,9 @@ for(let i=0;i<155;i++){
     [-1.05, 4.75, 0.05, 1.0],
     [ 0.95, 4.85, 0.10, 1.02],
     [ 0.00, 5.65, 0.00, 1.12],
-    [-0.15, 4.95, 1.05, 0.82]
+    [-0.15, 4.95, 1.05, 0.82],
+    [ 0.95, 5.55, -0.85, 0.78],
+    [-1.05, 5.35, -0.85, 0.76]
   ];
   for (const [cx, cy, cz, size] of canopyParts) {
     const foliage = new THREE.Mesh(canopyGeo, leafMats[Math.floor(random() * leafMats.length)]);
@@ -104,7 +106,7 @@ for(let i=0;i<155;i++){
     canopy.add(foliage);
   }
   tree.add(canopy);
-  tree.position.set(x, 0, z); tree.rotation.y = random()*Math.PI; trees.add(tree);
+  tree.position.set(x, Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7, z); tree.rotation.y = random()*Math.PI; trees.add(tree);
 }
 
 // Shared terrain-height function keeps vegetation grounded on the rolling landscape.
@@ -148,7 +150,8 @@ const rockMat = new THREE.MeshStandardMaterial({ color: 0x686b59, roughness: 1 }
 for(let i=0;i<48;i++){
   const a=random()*Math.PI*2, r=7+random()*95;
   const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.45+random()*1.15,0),rockMat);
-  rock.position.set(Math.cos(a)*r,0.15,Math.sin(a)*r);
+  const rockX=Math.cos(a)*r, rockZ=Math.sin(a)*r;
+  rock.position.set(rockX,Math.sin(rockX*0.055)*1.2+Math.cos(rockZ*0.07)*0.9+Math.sin((rockX+rockZ)*0.025)*1.7+0.15,rockZ);
   rock.scale.y=0.55; rock.rotation.set(random(),random()*3,random()); rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
 }
 
