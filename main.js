@@ -25,7 +25,7 @@ const viewHeight = mount.clientHeight || innerHeight;
 const camera = new THREE.PerspectiveCamera(70, viewWidth / viewHeight, 0.1, 500);
 camera.position.set(0, 1.7, 8);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
 renderer.setSize(viewWidth, viewHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -38,7 +38,7 @@ scene.add(new THREE.HemisphereLight(0xcfe6d0, 0x283322, 1.65));
 const sun = new THREE.DirectionalLight(0xffedc6, 2.2);
 sun.position.set(-35, 65, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(1536, 1536);
 sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
 sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
 sun.shadow.bias = -0.0003;
@@ -102,16 +102,16 @@ barkTexture.wrapS = barkTexture.wrapT = THREE.RepeatWrapping;
 barkTexture.repeat.set(1.5, 1);
 const trunkMat = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0xc1a184, roughness: 1 });
 const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a, 0x668d4b, 0x244a2b].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.98 }));
-const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 10);
+const trunkGeo = new THREE.CylinderGeometry(0.19, 0.46, 5.5, 14, 3);
 const branchGeo = new THREE.CylinderGeometry(0.045, 0.095, 0.9, 7);
 // Irregular leaf-cluster geometry breaks the perfect-ball silhouette while staying low-poly.
-const canopyGeo = new THREE.SphereGeometry(1.55, 16, 11);
+const canopyGeo = new THREE.SphereGeometry(1.55, 24, 16);
 {
   const p = canopyGeo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-    const wave = Math.sin(x * 5.1 + z * 2.7) * Math.cos(y * 4.3 - z * 3.2);
-    const radius = 1 + wave * 0.035;
+    const wave = Math.sin(x * 4.1 + z * 2.7) * Math.cos(y * 3.7 - z * 3.2);
+    const radius = 1 + wave * 0.055 + Math.sin(y * 7 + x * 3) * 0.018;
     p.setXYZ(i, x * radius, y * radius, z * radius);
   }
   p.needsUpdate = true;
@@ -122,7 +122,7 @@ scene.add(trees);
 
 let seed = 8341;
 function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-for(let i=0;i<155;i++){
+for(let i=0;i<190;i++){
   const angle = random() * Math.PI * 2;
   const radius = 9 + random() * 105;
   const x = Math.cos(angle) * radius;
@@ -241,8 +241,11 @@ for (let i = 0; i < grassCount; i++) {
   }
   grassDummy.updateMatrix();
   grass.setMatrixAt(i, grassDummy.matrix);
+  const shade = 0.72 + random() * 0.5;
+  grass.setColorAt(i, new THREE.Color(0x8eaa62).multiplyScalar(shade));
 }
 grass.instanceMatrix.needsUpdate = true;
+if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 scene.add(grass);
 
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x686b59, roughness: 1 });
@@ -333,11 +336,11 @@ for (let i = 0; i <= streamSegments; i++) {
   const point = streamCurve.getPoint(t);
   const tangent = streamCurve.getTangent(t);
   const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
-  const width = 3.7 + Math.sin(t * Math.PI * 7) * 0.55;
+  const width = 4.8 + Math.sin(t * Math.PI * 7) * 0.75;
   const left = point.clone().addScaledVector(side, width);
   const right = point.clone().addScaledVector(side, -width);
-  left.y = terrainHeight(left.x, left.z) + 0.11;
-  right.y = terrainHeight(right.x, right.z) + 0.11;
+  left.y = terrainHeight(left.x, left.z) + 0.48;
+  right.y = terrainHeight(right.x, right.z) + 0.48;
   streamPositions.push(left.x, left.y, left.z, right.x, right.y, right.z);
   if (i < streamSegments) {
     const n = i * 2;
@@ -349,8 +352,8 @@ streamGeometry.setAttribute("position", new THREE.Float32BufferAttribute(streamP
 streamGeometry.setIndex(streamIndices);
 streamGeometry.computeVertexNormals();
 const streamMaterial = new THREE.MeshStandardMaterial({
-  color: 0x4b9b9b, roughness: 0.24, metalness: 0.08,
-  transparent: true, opacity: 0.88, side: THREE.DoubleSide
+  color: 0x238ca2, roughness: 0.12, metalness: 0.22,
+  transparent: true, opacity: 0.96, side: THREE.DoubleSide
 });
 const stream = new THREE.Mesh(streamGeometry, streamMaterial);
 stream.receiveShadow = true;
@@ -358,7 +361,7 @@ scene.add(stream);
 
 // Subtle moving highlights make the water read as flowing rather than a flat strip.
 const rippleMaterial = new THREE.MeshBasicMaterial({
-  color: 0xb6e5d0, transparent: true, opacity: 0.22, side: THREE.DoubleSide,
+  color: 0xd5f5ef, transparent: true, opacity: 0.38, side: THREE.DoubleSide,
   depthWrite: false
 });
 const ripples = [];
@@ -367,7 +370,7 @@ for (let i = 0; i < 18; i++) {
   const point = streamCurve.getPoint(t);
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 20), rippleMaterial.clone());
   ring.rotation.x = -Math.PI / 2;
-  ring.position.set(point.x, terrainHeight(point.x, point.z) + 0.14, point.z);
+  ring.position.set(point.x, terrainHeight(point.x, point.z) + 0.52, point.z);
   ring.userData.phase = i * 0.47;
   ripples.push(ring);
   scene.add(ring);
@@ -376,12 +379,12 @@ for (let i = 0; i < 18; i++) {
 // A small pool widens the stream at a bend and provides a clear water landmark.
 const poolX = 10, poolZ = -35;
 const pool = new THREE.Mesh(
-  new THREE.CircleGeometry(5.4, 48),
-  new THREE.MeshStandardMaterial({ color: 0x478f91, roughness: 0.2, metalness: 0.06, transparent: true, opacity: 0.9 })
+  new THREE.CircleGeometry(7.2, 64),
+  new THREE.MeshStandardMaterial({ color: 0x238ca2, roughness: 0.12, metalness: 0.22, transparent: true, opacity: 0.97 })
 );
 pool.rotation.x = -Math.PI / 2;
-pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.13, poolZ);
-pool.scale.set(1.5, 0.9, 1);
+pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.55, poolZ);
+pool.scale.set(1.45, 0.95, 1);
 scene.add(pool);
 
 // Wind gently moves whole tree silhouettes. The motion is intentionally restrained
@@ -454,6 +457,51 @@ renderer.domElement.addEventListener("pointermove",e=>{
 renderer.domElement.addEventListener("pointerup",()=>lookPointer=null);
 renderer.domElement.addEventListener("pointercancel",()=>lookPointer=null);
 
+
+/* Live minimap: fixed world overview with the player position and facing direction. */
+const mapCanvas = document.querySelector("#miniMap");
+const mapCtx = mapCanvas?.getContext("2d");
+function drawMiniMap() {
+  if (!mapCtx || !mapCanvas) return;
+  const w = mapCanvas.width, h = mapCanvas.height;
+  mapCtx.clearRect(0, 0, w, h);
+  mapCtx.fillStyle = "rgba(10,24,17,.84)";
+  mapCtx.fillRect(0, 0, w, h);
+  const pad = 12, range = 112;
+  const mx = x => pad + (x + range) / (range * 2) * (w - pad * 2);
+  const mz = z => h - pad - (z + range) / (range * 2) * (h - pad * 2);
+  mapCtx.strokeStyle = "rgba(193,218,163,.12)";
+  mapCtx.lineWidth = 1;
+  for (let i = 1; i < 4; i++) {
+    const x = pad + i * (w - pad * 2) / 4;
+    const y = pad + i * (h - pad * 2) / 4;
+    mapCtx.beginPath(); mapCtx.moveTo(x,pad); mapCtx.lineTo(x,h-pad); mapCtx.stroke();
+    mapCtx.beginPath(); mapCtx.moveTo(pad,y); mapCtx.lineTo(w-pad,y); mapCtx.stroke();
+  }
+  // River route and pool are drawn before trees so they remain easy to identify.
+  mapCtx.beginPath();
+  for (let i = 0; i <= 100; i++) {
+    const p = streamCurve.getPoint(i / 100);
+    if (i === 0) mapCtx.moveTo(mx(p.x), mz(p.z));
+    else mapCtx.lineTo(mx(p.x), mz(p.z));
+  }
+  mapCtx.strokeStyle = "#55c8df"; mapCtx.lineWidth = 5; mapCtx.lineCap = "round"; mapCtx.stroke();
+  const px = mx(poolX), pz = mz(poolZ);
+  mapCtx.beginPath(); mapCtx.ellipse(px,pz,9,6,0,0,Math.PI*2);
+  mapCtx.fillStyle = "#70d9e8"; mapCtx.fill();
+  for (const tree of trees.children) {
+    const x = mx(tree.position.x), y = mz(tree.position.z);
+    mapCtx.fillStyle = "rgba(139,190,105,.75)";
+    mapCtx.beginPath(); mapCtx.arc(x,y,1.8,0,Math.PI*2); mapCtx.fill();
+  }
+  // Player marker: triangle points in the camera's forward direction.
+  const x = mx(player.x), y = mz(player.z);
+  mapCtx.save(); mapCtx.translate(x,y); mapCtx.rotate(-player.yaw);
+  mapCtx.beginPath(); mapCtx.moveTo(0,-8); mapCtx.lineTo(5,6); mapCtx.lineTo(0,3); mapCtx.lineTo(-5,6); mapCtx.closePath();
+  mapCtx.fillStyle = "#fff3a6"; mapCtx.strokeStyle = "#172417"; mapCtx.lineWidth = 1.5; mapCtx.fill(); mapCtx.stroke();
+  mapCtx.restore();
+}
+
 const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
@@ -486,11 +534,12 @@ function animate(){
   camera.position.set(player.x,terrainY+1.7+jumpHeight,player.z);
   camera.rotation.order="YXZ";camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
   renderer.render(scene,camera);
+  drawMiniMap();
 }
 animate();
 setTimeout(()=>loading?.remove(),1600);
 addEventListener("resize",()=>{
   const w=mount.clientWidth||innerWidth, h=mount.clientHeight||innerHeight;
   camera.aspect=w/h;camera.updateProjectionMatrix();
-  renderer.setSize(w,h);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  renderer.setSize(w,h);renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
 });
