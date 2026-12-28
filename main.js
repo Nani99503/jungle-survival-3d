@@ -29,7 +29,7 @@ const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPref
 const renderPixelRatio = () => Math.min(devicePixelRatio || 1, isMobileDevice ? 1.1 : 1.35);
 renderer.setPixelRatio(renderPixelRatio());
 renderer.setSize(viewWidth, viewHeight);
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !isMobileDevice;
 renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -106,7 +106,7 @@ for (const [x, y, z, tiltX, tiltZ] of shaftLayout) {
 scene.add(lightShafts);
 
 // Fine airborne particles catch the light and add scale to the forest depth.
-const dustCount = 520;
+const dustCount = isMobileDevice ? 180 : 520;
 const dustPositions = new Float32Array(dustCount * 3);
 const dustPhases = new Float32Array(dustCount);
 for (let i = 0; i < dustCount; i++) {
@@ -172,7 +172,7 @@ const mistMaterial = new THREE.SpriteMaterial({
   opacity: 0.22, depthWrite: false, blending: THREE.NormalBlending
 });
 const mistLayers = [];
-for (let i = 0; i < 9; i++) {
+for (let i = 0; i < (isMobileDevice ? 4 : 9); i++) {
   const mist = new THREE.Sprite(mistMaterial.clone());
   const angle = i * 2.399963;
   const radius = 13 + (i % 4) * 7;
@@ -413,7 +413,7 @@ scene.add(trees);
 let seed = 8341;
 function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 
-for (let i = 0; i < 190; i++) {
+for (let i = 0; i < (isMobileDevice ? 76 : 190); i++) {
   const angle = random() * Math.PI * 2;
   const radius = 9 + random() * 105;
   const x = Math.cos(angle) * radius;
@@ -443,7 +443,7 @@ for (let i = 0; i < 190; i++) {
   tree.add(trunk);
 
   // Buttress roots spread unevenly over the forest floor.
-  const rootCount = (species === 0 ? 8 : (species === 2 ? 6 : 5)) + Math.floor(random() * 3);
+  const rootCount = isMobileDevice ? (species === 0 ? 5 : 4) : ((species === 0 ? 8 : (species === 2 ? 6 : 5)) + Math.floor(random() * 3));
   for (let r = 0; r < rootCount; r++) {
     const a = (r / rootCount) * Math.PI * 2 + (random() - 0.5) * 0.55;
     const reach = (0.75 + random() * 1.0) * scale * (species === 0 ? 1.32 : 1.0);
@@ -454,7 +454,7 @@ for (let i = 0; i < 190; i++) {
 
     // Small irregular moss cushions cling to the shaded upper side of buttress roots.
     const rootMossMat = rootMossMaterials[Math.floor(random() * rootMossMaterials.length)];
-    for (let patch = 0; patch < 3; patch++) {
+    for (let patch = 0; patch < (isMobileDevice ? 1 : 3); patch++) {
       const t = 0.34 + random() * 0.54;
       const patchPoint = rootStart.clone().lerp(rootEnd, t);
       const mossPatch = new THREE.Mesh(rootMossGeo, rootMossMat);
@@ -484,7 +484,7 @@ for (let i = 0; i < 190; i++) {
   }
 
   // A non-symmetrical crown: primary limbs split into smaller, angled branches.
-  const limbCount = (species === 1 ? 14 : (species === 2 ? 9 : 10)) + Math.floor(random() * 4);
+  const limbCount = isMobileDevice ? (species === 1 ? 8 : 7) : ((species === 1 ? 14 : (species === 2 ? 9 : 10)) + Math.floor(random() * 4));
   for (let b = 0; b < limbCount; b++) {
     const a = (b / limbCount) * Math.PI * 2 + (random() - 0.5) * 0.8;
     const startY = (species === 2 ? 4.2 + random() * 2.0 : 3.25 + random() * 2.1) * scale;
@@ -512,7 +512,7 @@ for (let i = 0; i < 190; i++) {
     }
 
     // Two or three secondary twigs split off at different points on each limb.
-    const twigCount = (species === 1 ? 5 : (species === 2 ? 3 : 4)) + Math.floor(random() * 2);
+    const twigCount = isMobileDevice ? (species === 1 ? 2 : 1) : ((species === 1 ? 5 : (species === 2 ? 3 : 4)) + Math.floor(random() * 2));
     for (let t = 0; t < twigCount; t++) {
       const along = 0.42 + random() * 0.58;
       const base = start.clone().lerp(end, along);
@@ -526,7 +526,7 @@ for (let i = 0; i < 190; i++) {
       addBranch(tree, base, twigEnd, 0.045 + random() * 0.025, scale);
 
       // Leaves grow in small overlapping sprays along the twig, not as a ball.
-      const leafCount = (species === 1 ? 29 : 22) + Math.floor(random() * 12);
+      const leafCount = isMobileDevice ? 15 + Math.floor(random() * 5) : ((species === 1 ? 29 : 22) + Math.floor(random() * 12));
       for (let l = 0; l < leafCount; l++) {
         const alongTwig = 0.12 + random() * 0.98;
         const leafBase = base.clone().lerp(twigEnd, alongTwig);
@@ -546,7 +546,7 @@ for (let i = 0; i < 190; i++) {
 
   // Hanging rainforest vines: curved stems with alternating leaf clusters.
   // They are children of each tree, so the whole vine sways with its host tree.
-  const vineCount = species === 1 ? (i % 4 === 0 ? 1 : 0) : ((i % 3 === 0) ? 2 : (i % 4 === 0 ? 1 : 0));
+  const vineCount = isMobileDevice ? (i % 8 === 0 ? 1 : 0) : (species === 1 ? (i % 4 === 0 ? 1 : 0) : ((i % 3 === 0) ? 2 : (i % 4 === 0 ? 1 : 0)));
   for (let v = 0; v < vineCount; v++) {
     const vineAngle = random() * Math.PI * 2;
     const vineReach = (1.55 + random() * 1.35) * scale;
@@ -640,13 +640,13 @@ const shrubMats = [0x315f35, 0x426d3c, 0x527b43, 0x294f2d].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
 );
 const shrubGeo = new THREE.IcosahedronGeometry(0.62, 1);
-for (let i = 0; i < 105; i++) {
+for (let i = 0; i < (isMobileDevice ? 48 : 105); i++) {
   const a = random() * Math.PI * 2;
   const r = 7 + random() * 72;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x) < 4 && z < 12 && z > -20) continue;
   const shrub = new THREE.Group();
-  const pieces = 3 + Math.floor(random() * 4);
+  const pieces = isMobileDevice ? 2 + Math.floor(random() * 2) : 3 + Math.floor(random() * 4);
   for (let j = 0; j < pieces; j++) {
     const leaf = new THREE.Mesh(shrubGeo, shrubMats[Math.floor(random() * shrubMats.length)]);
     leaf.position.set((random() - .5) * .9, .28 + random() * .45, (random() - .5) * .9);
@@ -706,7 +706,7 @@ grassMaterial.onBeforeCompile = shader => {
   grassMaterial.userData.windShader = shader;
 };
 grassMaterial.customProgramCacheKey = () => "jungle-grass-wind-v1";
-const grassCount = 1850;
+const grassCount = isMobileDevice ? 850 : 1850;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
 for (let i = 0; i < grassCount; i++) {
@@ -734,7 +734,7 @@ if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 scene.add(grass);
 
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x686b59, roughness: 1 });
-for(let i=0;i<48;i++){
+for(let i=0;i<(isMobileDevice ? 24 : 48);i++){
   const a=random()*Math.PI*2, r=7+random()*95;
   const rock=new THREE.Mesh(new THREE.DodecahedronGeometry(0.45+random()*1.15,0),rockMat);
   const rockX=Math.cos(a)*r, rockZ=Math.sin(a)*r;
@@ -754,9 +754,10 @@ fallenLeafShape.quadraticCurveTo(-0.08, 0.43, -0.17, 0.2);
 fallenLeafShape.quadraticCurveTo(-0.24, -0.12, 0, -0.42);
 const fallenLeafGeo = new THREE.ShapeGeometry(fallenLeafShape, 5);
 const fallenLeafMat = new THREE.MeshStandardMaterial({ color: 0x8a7946, roughness: 1, side: THREE.DoubleSide });
-const fallenLeaves = new THREE.InstancedMesh(fallenLeafGeo, fallenLeafMat, 1050);
+const fallenLeafCount = isMobileDevice ? 520 : 1050;
+const fallenLeaves = new THREE.InstancedMesh(fallenLeafGeo, fallenLeafMat, fallenLeafCount);
 const leafDummy = new THREE.Object3D();
-for (let i = 0; i < 1050; i++) {
+for (let i = 0; i < fallenLeafCount; i++) {
   const a = random() * Math.PI * 2, r = 3 + Math.sqrt(random()) * 82;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   leafDummy.position.set(x, terrainHeight(x, z) + 0.035, z);
@@ -777,7 +778,7 @@ const mossGeo = new THREE.SphereGeometry(1, 10, 7);
 const mossMat = new THREE.MeshStandardMaterial({ color: 0x536b35, roughness: 1 });
 const mossPatches = new THREE.InstancedMesh(mossGeo, mossMat, 360);
 const mossDummy = new THREE.Object3D();
-for (let i = 0; i < 360; i++) {
+for (let i = 0; i < (isMobileDevice ? 190 : 360); i++) {
   const a = random() * Math.PI * 2, r = 4 + Math.sqrt(random()) * 88;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   mossDummy.position.set(x, terrainHeight(x, z) + 0.025, z);
@@ -794,9 +795,10 @@ forestFloorDetails.add(mossPatches);
 // Thin fallen branches add scale cues and natural clutter without heavy geometry.
 const twigGeo = new THREE.CylinderGeometry(0.018, 0.028, 1.1, 5);
 const twigMat = new THREE.MeshStandardMaterial({ color: 0x493626, roughness: 1 });
-const twigs = new THREE.InstancedMesh(twigGeo, twigMat, 125);
+const twigCount = isMobileDevice ? 70 : 125;
+const twigs = new THREE.InstancedMesh(twigGeo, twigMat, twigCount);
 const twigDummy = new THREE.Object3D();
-for (let i = 0; i < 125; i++) {
+for (let i = 0; i < twigCount; i++) {
   const a = random() * Math.PI * 2, r = 5 + Math.sqrt(random()) * 84;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   twigDummy.position.set(x, terrainHeight(x, z) + 0.055, z);
@@ -814,7 +816,7 @@ scene.add(fallenTrunks);
 const logEndMat = new THREE.MeshStandardMaterial({ color: 0x98704a, roughness: 1 });
 const logRingMat = new THREE.MeshStandardMaterial({ color: 0x5a402c, roughness: 1 });
 const logMossMat = new THREE.MeshStandardMaterial({ color: 0x426b35, roughness: 1 });
-const logCount = 32;
+const logCount = isMobileDevice ? 14 : 32;
 for (let i = 0; i < logCount; i++) {
   const angle = random() * Math.PI * 2;
   const radius = 9 + random() * 69;
@@ -919,7 +921,7 @@ const climbingVineMat = new THREE.MeshStandardMaterial({ color: 0x354f28, roughn
 const climbingLeafMat = [0x315f32,0x477b3b,0x5b9148].map(color =>
   new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide })
 );
-for (let i = 0; i < 34; i++) {
+for (let i = 0; i < (isMobileDevice ? 12 : 34); i++) {
   const tree = trees.children[(i * 5 + 7) % trees.children.length];
   if (!tree) continue;
   const trunkHeight = tree.children[0]?.geometry?.parameters?.height || 5;
@@ -939,7 +941,7 @@ for (let i = 0; i < 34; i++) {
   const vine = new THREE.Mesh(new THREE.TubeGeometry(curve, 24, 0.014, 5, false), climbingVineMat);
   vine.castShadow = true;
   tree.add(vine);
-  for (let leaf = 0; leaf < 12; leaf++) {
+  for (let leaf = 0; leaf < (isMobileDevice ? 6 : 12); leaf++) {
     const t = 0.12 + leaf * 0.067;
     const point = curve.getPoint(t);
     const side = leaf % 2 === 0 ? 1 : -1;
@@ -1294,7 +1296,7 @@ function drawMiniMap() {
 const clock = new THREE.Clock();
 let lastMapDraw = -1;
 let lastFrameTime = 0;
-const targetFrameInterval = isMobileDevice ? 1000 / 30 : 1000 / 45;
+const targetFrameInterval = isMobileDevice ? 1000 / 24 : 1000 / 45;
 function animate(now = 0) {
   requestAnimationFrame(animate);
   // Cap rendering to a steady rate on phones instead of overworking the GPU.
