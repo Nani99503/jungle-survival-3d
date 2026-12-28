@@ -101,10 +101,22 @@ barkTexture.colorSpace = THREE.SRGBColorSpace;
 barkTexture.wrapS = barkTexture.wrapT = THREE.RepeatWrapping;
 barkTexture.repeat.set(1.5, 1);
 const trunkMat = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0xc1a184, roughness: 1 });
-const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.96 }));
+const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a, 0x668d4b, 0x244a2b].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.98 }));
 const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 10);
 const branchGeo = new THREE.CylinderGeometry(0.045, 0.095, 0.9, 7);
-const canopyGeo = new THREE.SphereGeometry(1.55, 12, 9);
+// Irregular leaf-cluster geometry breaks the perfect-ball silhouette while staying low-poly.
+const canopyGeo = new THREE.SphereGeometry(1.55, 16, 11);
+{
+  const p = canopyGeo.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const wave = Math.sin(x * 5.1 + z * 2.7) * Math.cos(y * 4.3 - z * 3.2);
+    const radius = 1 + wave * 0.035;
+    p.setXYZ(i, x * radius, y * radius, z * radius);
+  }
+  p.needsUpdate = true;
+  canopyGeo.computeVertexNormals();
+}
 const trees = new THREE.Group();
 scene.add(trees);
 
@@ -146,7 +158,7 @@ for(let i=0;i<155;i++){
     foliage.position.set(cx * scale, cy * scale, cz * scale);
     foliage.scale.set(size * scale, size * 0.82 * scale, size * scale);
     foliage.rotation.y = random() * Math.PI;
-    foliage.castShadow = false;
+    foliage.castShadow = i < 42 && random() > 0.72;
     canopy.add(foliage);
   }
   tree.add(canopy);
@@ -158,37 +170,63 @@ function terrainHeight(x, z) {
   return Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7;
 }
 
-// Instanced grass tufts: broad leaf-like blades with stable bright colour on mobile.
+// Low shrubs and saplings add a second vegetation layer between the trees and grass.
+const shrubMats = [0x315f35, 0x426d3c, 0x527b43, 0x294f2d].map(c =>
+  new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
+);
+const shrubGeo = new THREE.IcosahedronGeometry(0.62, 1);
+for (let i = 0; i < 78; i++) {
+  const a = random() * Math.PI * 2;
+  const r = 7 + random() * 72;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (Math.abs(x) < 4 && z < 12 && z > -20) continue;
+  const shrub = new THREE.Group();
+  const pieces = 3 + Math.floor(random() * 4);
+  for (let j = 0; j < pieces; j++) {
+    const leaf = new THREE.Mesh(shrubGeo, shrubMats[Math.floor(random() * shrubMats.length)]);
+    leaf.position.set((random() - .5) * .9, .28 + random() * .45, (random() - .5) * .9);
+    leaf.scale.set(.72 + random() * .5, .55 + random() * .45, .72 + random() * .5);
+    leaf.rotation.set(random() * .4, random() * Math.PI, random() * .35);
+    shrub.add(leaf);
+  }
+  shrub.position.set(x, terrainHeight(x, z), z);
+  shrub.scale.setScalar(.65 + random() * .8);
+  scene.add(shrub);
+}
+
+// Crossed, curved-looking grass blades: more natural silhouettes without heavy models.
 const grassPositions = [];
 const grassIndices = [];
-for (let blade = 0; blade < 3; blade++) {
-  const angle = blade * (Math.PI * 2 / 3);
+for (let blade = 0; blade < 5; blade++) {
+  const angle = blade * (Math.PI * 2 / 5) + 0.18;
   const dx = Math.cos(angle), dz = Math.sin(angle);
-  const sideX = -dz * 0.075, sideZ = dx * 0.075;
+  const sideX = -dz * (0.045 + (blade % 2) * 0.012);
+  const sideZ = dx * (0.045 + (blade % 2) * 0.012);
   const base = grassPositions.length / 3;
-  const height = 0.24 + blade * 0.055;
-  const lean = 0.07 + blade * 0.02;
+  const height = 0.25 + (blade % 3) * 0.075;
+  const lean = 0.06 + (blade % 2) * 0.035;
   grassPositions.push(
     -sideX, 0, -sideZ,
     sideX, 0, sideZ,
-    dx * lean, height, dz * lean
+    dx * lean, height, dz * lean,
+    dx * lean * 1.5 - sideX * .45, height * .52, dz * lean * 1.5 - sideZ * .45
   );
-  grassIndices.push(base, base + 1, base + 2);
+  grassIndices.push(base, base + 1, base + 2, base, base + 2, base + 3);
 }
 const grassGeometry = new THREE.BufferGeometry();
 grassGeometry.setAttribute("position", new THREE.Float32BufferAttribute(grassPositions, 3));
 grassGeometry.setIndex(grassIndices);
 grassGeometry.computeVertexNormals();
-// Basic material prevents the blades becoming black under low-angle forest lighting.
-const grassMaterial = new THREE.MeshBasicMaterial({
-  color: 0x5f8745, side: THREE.DoubleSide
+const grassMaterial = new THREE.MeshStandardMaterial({
+  color: 0x789b50, roughness: 1, side: THREE.DoubleSide,
+  emissive: 0x17240c, emissiveIntensity: 0.18
 });
-const grassCount = 1150;
+const grassCount = 1850;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
 for (let i = 0; i < grassCount; i++) {
   const a = random() * Math.PI * 2;
-  const r = 5 + Math.sqrt(random()) * 48;
+  const r = 4 + Math.sqrt(random()) * 58;
   const x = Math.cos(a) * r;
   const z = Math.sin(a) * r;
   const inOpenStartArea = Math.abs(x) < 3.2 && z < 13 && z > -24;
@@ -196,7 +234,7 @@ for (let i = 0; i < grassCount; i++) {
     grassDummy.position.set(x, -100, z);
     grassDummy.scale.setScalar(0.001);
   } else {
-    const size = 0.52 + random() * 0.42;
+    const size = 0.58 + random() * 0.62;
     grassDummy.position.set(x, terrainHeight(x, z) + 0.015, z);
     grassDummy.rotation.set(0, random() * Math.PI * 2, (random() - 0.5) * 0.12);
     grassDummy.scale.set(size, size, size);
@@ -239,6 +277,38 @@ for(let i=0;i<48;i++){
   group.position.set(x,terrainHeight(x,z),z);
   group.scale.setScalar(0.55+random()*0.45);
   scene.add(group);
+}
+
+// Broadleaf ground plants and tiny flowering accents break up repeated grass tufts.
+const broadLeafMat = new THREE.MeshStandardMaterial({ color: 0x477c3c, roughness: 1, side: THREE.DoubleSide });
+const broadLeafGeo = new THREE.PlaneGeometry(.22, .72);
+for (let i = 0; i < 34; i++) {
+  const a = random() * Math.PI * 2, r = 6 + random() * 34;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const plant = new THREE.Group();
+  for (let j = 0; j < 4; j++) {
+    const leaf = new THREE.Mesh(broadLeafGeo, broadLeafMat);
+    leaf.position.set((random() - .5) * .18, .25 + random() * .18, (random() - .5) * .18);
+    leaf.rotation.set(-.25 - random() * .35, j * Math.PI / 2, (random() - .5) * .35);
+    leaf.scale.set(.7 + random() * .5, .7 + random() * .55, 1);
+    plant.add(leaf);
+  }
+  plant.position.set(x, terrainHeight(x, z), z);
+  plant.rotation.y = random() * Math.PI * 2;
+  scene.add(plant);
+}
+const flowerStemMat = new THREE.MeshStandardMaterial({ color: 0x587d39, roughness: 1 });
+const flowerPetalMat = new THREE.MeshStandardMaterial({ color: 0xd2c879, roughness: 1, side: THREE.DoubleSide });
+for (let i = 0; i < 22; i++) {
+  const a = random() * Math.PI * 2, r = 9 + random() * 38;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const flower = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(.012, .018, .28, 5), flowerStemMat);
+  stem.position.y = .14; flower.add(stem);
+  const bloom = new THREE.Mesh(new THREE.IcosahedronGeometry(.075, 0), flowerPetalMat);
+  bloom.position.y = .3; bloom.scale.set(1, .65, 1); flower.add(bloom);
+  flower.position.set(x, terrainHeight(x, z), z);
+  scene.add(flower);
 }
 
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
