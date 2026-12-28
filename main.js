@@ -340,6 +340,15 @@ const leafWorldColor = new THREE.Color();
 let canopyLeafIndex = 0;
 const leafTones = [0x9dbd68,0x83a954,0x6f9849,0x568541,0x3e7138,0x2e5d32,0xb0c879,0x477b3b];
 
+// Shared instanced branch collars soften the join between large limbs and trunk.
+// One draw call keeps these organic junction details affordable on mobile GPUs.
+const branchCollarGeo = new THREE.SphereGeometry(1, 9, 7);
+const branchCollarMat = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0x9a7958, roughness: 0.96 });
+const branchCollars = new THREE.InstancedMesh(branchCollarGeo, branchCollarMat, 2400);
+branchCollars.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+const collarDummy = new THREE.Object3D();
+let branchCollarIndex = 0;
+
 function addBranch(tree, start, end, radius, scale) {
   const direction = new THREE.Vector3().subVectors(end, start);
   const length = direction.length();
@@ -480,6 +489,19 @@ for (let i = 0; i < 190; i++) {
       Math.cos(a) * reach, startY + rise, Math.sin(a) * reach
     );
     addBranch(tree, start, end, (0.105 + random() * 0.045), scale);
+    // A tapered swelling at the limb base creates a more believable branch collar.
+    if (b % 2 === 0 && branchCollarIndex < 2400) {
+      const collarPoint = start.clone().lerp(end, 0.12);
+      const collarDirection = end.clone().sub(start).normalize();
+      const collarWorldPosition = tree.localToWorld(collarPoint);
+      const collarWorldQuaternion = tree.getWorldQuaternion(new THREE.Quaternion())
+        .multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), collarDirection));
+      collarDummy.position.copy(collarWorldPosition);
+      collarDummy.quaternion.copy(collarWorldQuaternion);
+      collarDummy.scale.set((0.19 + random() * 0.07) * scale, (0.42 + random() * 0.16) * scale, (0.19 + random() * 0.07) * scale);
+      collarDummy.updateMatrix();
+      branchCollars.setMatrixAt(branchCollarIndex++, collarDummy.matrix);
+    }
 
     // Two or three secondary twigs split off at different points on each limb.
     const twigCount = 4 + Math.floor(random() * 2);
@@ -578,6 +600,11 @@ for (let i = 0; i < 190; i++) {
   trees.add(tree);
   tree.updateMatrixWorld(true);
 }
+
+branchCollars.count = branchCollarIndex;
+branchCollars.instanceMatrix.needsUpdate = true;
+branchCollars.computeBoundingSphere();
+scene.add(branchCollars);
 
 canopyLeafMesh.count = canopyLeafIndex;
 canopyLeafMat.onBeforeCompile = shader => {
