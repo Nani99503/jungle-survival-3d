@@ -114,28 +114,32 @@ function terrainHeight(x, z) {
   return Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7;
 }
 
-// Instanced grass tufts: three broad, tapered blades per tuft.
+// Instanced grass tufts: broad leaf-like blades with stable bright colour on mobile.
 const grassPositions = [];
 const grassIndices = [];
 for (let blade = 0; blade < 3; blade++) {
   const angle = blade * (Math.PI * 2 / 3);
   const dx = Math.cos(angle), dz = Math.sin(angle);
-  const sideX = -dz * 0.075, sideZ = dx * 0.075;
+  const sideX = -dz * 0.13, sideZ = dx * 0.13;
   const base = grassPositions.length / 3;
-  const height = 0.42 + blade * 0.09;
-  const lean = 0.10 + blade * 0.025;
-  grassPositions.push(-sideX, 0, -sideZ, sideX, 0, sideZ, dx * lean, height, dz * lean);
+  const height = 0.38 + blade * 0.10;
+  const lean = 0.12 + blade * 0.035;
+  grassPositions.push(
+    -sideX, 0, -sideZ,
+    sideX, 0, sideZ,
+    dx * lean, height, dz * lean
+  );
   grassIndices.push(base, base + 1, base + 2);
 }
 const grassGeometry = new THREE.BufferGeometry();
 grassGeometry.setAttribute("position", new THREE.Float32BufferAttribute(grassPositions, 3));
 grassGeometry.setIndex(grassIndices);
 grassGeometry.computeVertexNormals();
-const grassMaterial = new THREE.MeshStandardMaterial({
-  color: 0x6f9b45, roughness: 1, side: THREE.DoubleSide,
-  emissive: 0x172b0b, emissiveIntensity: 0.22
+// Basic material prevents the blades becoming black under low-angle forest lighting.
+const grassMaterial = new THREE.MeshBasicMaterial({
+  color: 0x70a94c, side: THREE.DoubleSide
 });
-const grassCount = 1900;
+const grassCount = 1150;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
 for (let i = 0; i < grassCount; i++) {
@@ -148,9 +152,9 @@ for (let i = 0; i < grassCount; i++) {
     grassDummy.position.set(x, -100, z);
     grassDummy.scale.setScalar(0.001);
   } else {
-    const size = 0.7 + random() * 0.75;
+    const size = 0.72 + random() * 0.65;
     grassDummy.position.set(x, terrainHeight(x, z) + 0.015, z);
-    grassDummy.rotation.set(0, random() * Math.PI * 2, (random() - 0.5) * 0.18);
+    grassDummy.rotation.set(0, random() * Math.PI * 2, (random() - 0.5) * 0.12);
     grassDummy.scale.set(size, size, size);
   }
   grassDummy.updateMatrix();
