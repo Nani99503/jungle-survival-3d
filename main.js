@@ -1560,6 +1560,29 @@ for (const side of [-1,1]) {
 }
 characterPart(characterRoot, new THREE.BoxGeometry(0.43,0.07,0.3), shirtDarkMat, [0,0.91,0]);
 characterPart(characterRoot, new THREE.BoxGeometry(0.07,0.12,0.06), detailMat, [0.2,1.25,-0.02]);
+// A compact, purely visual survival flashlight sits in the character's right hand.
+const flashlight = new THREE.Group();
+flashlight.position.set(0.015,-0.64,-0.02);
+flashlight.rotation.x = -0.12;
+armPivots[1].add(flashlight);
+const flashlightBodyMat = new THREE.MeshStandardMaterial({color:0x303a35,metalness:0.62,roughness:0.38});
+const flashlightLensMat = new THREE.MeshStandardMaterial({color:0xc8e6bd,emissive:0x789d62,emissiveIntensity:0.2});
+characterPart(flashlight,new THREE.CylinderGeometry(0.035,0.045,0.2,12),flashlightBodyMat,[0,0,-0.055]);
+const flashlightHead = characterPart(flashlight,new THREE.CylinderGeometry(0.052,0.038,0.055,12),detailMat,[0,0.0,-0.17]);
+flashlightHead.rotation.x = Math.PI/2;
+const flashlightLens = characterPart(flashlight,new THREE.CircleGeometry(0.037,12),flashlightLensMat,[0,0,-0.202]);
+flashlightLens.rotation.x = 0;
+const flashlightBeam = new THREE.Mesh(
+  new THREE.ConeGeometry(0.72,5.2,20,1,true),
+  new THREE.MeshBasicMaterial({color:0xd9edc2,transparent:true,opacity:0.10,depthWrite:false,side:THREE.DoubleSide})
+);
+flashlightBeam.rotation.x = -Math.PI/2;
+flashlightBeam.position.set(0,-0.02,-2.75);
+flashlight.add(flashlightBeam);
+flashlight.visible = false;
+const flashlightGlow = new THREE.PointLight(0xd9edc2,0,7,2);
+flashlightGlow.position.set(0,0,-0.22);
+flashlight.add(flashlightGlow);
 scene.add(playerVisual);
 
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
@@ -1606,6 +1629,39 @@ function stopRunning(){running=false;}
 runButton.addEventListener("pointerup",stopRunning);
 runButton.addEventListener("pointercancel",stopRunning);
 runButton.addEventListener("lostpointercapture",stopRunning);
+
+// Equipment toggle: the flashlight is attached to the character's hand.
+let flashlightOn = false;
+const gearButton = document.querySelector("#gearButton");
+function toggleEquipment() {
+  flashlightOn = !flashlightOn;
+  flashlight.visible = flashlightOn;
+  flashlightGlow.intensity = flashlightOn ? 1.35 : 0;
+  gearButton?.classList.toggle("active", flashlightOn);
+  if (hint) hint.textContent = flashlightOn ? "FLASHLIGHT EQUIPPED · LIGHT ON" : "FLASHLIGHT STORED";
+}
+gearButton?.addEventListener("click", toggleEquipment);
+
+// Interact checks proximity to the existing river and gives contextual feedback.
+const actionButton = document.querySelector("#actionButton");
+let hintResetToken = 0;
+function interact() {
+  let nearest = Infinity;
+  for (let i=0;i<=24;i++) {
+    const p = streamCurve.getPoint(i/24);
+    nearest = Math.min(nearest, Math.hypot(player.x-p.x,player.z-p.z));
+  }
+  const message = nearest < 5.5
+    ? "FRESHWATER STREAM FOUND · EXPLORE THE BANK"
+    : "NO INTERACTION NEARBY · EXPLORE THE JUNGLE";
+  if (hint) {
+    hint.textContent = message;
+    const token = ++hintResetToken;
+    setTimeout(()=>{if(token===hintResetToken) hint.textContent="DRAG TO LOOK · USE THE PAD TO MOVE";},2400);
+  }
+}
+actionButton?.addEventListener("click",interact);
+addEventListener("keydown",e=>{if(e.key.toLowerCase()==="e") interact();});
 
 // Jump uses a small physics arc; the camera follows the offset every animation frame.
 let jumpHeight=0, jumpVelocity=0;
@@ -1764,11 +1820,13 @@ function animate(now = 0) {
   const stride = moveAmount > 0.08 && !airborne ? Math.sin(gait) * (running ? 0.72 : 0.48) : 0;
   playerVisual.userData.legs.forEach((leg, index) => {
     const phase = index === 0 ? 0 : Math.PI;
-    leg.rotation.x = airborne ? -0.42 + index * 0.12 : stride * Math.cos(phase);
+    const target = airborne ? -0.42 + index * 0.12 : stride * Math.cos(phase);
+    leg.rotation.x = THREE.MathUtils.damp(leg.rotation.x,target,14,dt);
   });
   armPivots.forEach((arm, index) => {
     const phase = index === 0 ? Math.PI : 0;
-    arm.rotation.x = airborne ? (index === 0 ? -0.42 : -0.62) : (moveAmount > 0.08 ? stride * Math.cos(phase) * 0.82 : Math.sin(elapsed * 1.4 + index) * 0.025);
+    const target = airborne ? (index === 0 ? -0.42 : -0.62) : (moveAmount > 0.08 ? stride * Math.cos(phase) * 0.82 : Math.sin(elapsed * 1.4 + index) * 0.025);
+    arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x,target,12,dt);
   });
   characterRoot.rotation.z = moveAmount > 0.08 && !airborne ? Math.sin(gait * 2) * 0.025 : 0;
   const cameraTarget = new THREE.Vector3(player.x, terrainY + 1.38 + jumpHeight * 0.72, player.z);
