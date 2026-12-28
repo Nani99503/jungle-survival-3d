@@ -206,16 +206,30 @@ const joy=document.querySelector("#joystick"), stick=document.querySelector("#st
 let joyPointer=null;
 function setJoy(e){
   const r=joy.getBoundingClientRect(), dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
-  const max=35, len=Math.hypot(dx,dy)||1, k=Math.min(1,max/len);
-  joyX=dx*k/max; joyY=dy*k/max; stick.style.transform=`translate(${joyX*35}px,${joyY*35}px)`;
+  const max=Math.max(20, r.width*0.31), len=Math.hypot(dx,dy)||1, k=Math.min(1,max/len);
+  joyX=dx*k/max; joyY=dy*k/max;
+  stick.style.transform=`translate(${joyX*max}px,${joyY*max}px)`;
 }
-joy.addEventListener("pointerdown",e=>{joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e);});
-joy.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer)setJoy(e);});
+joy.addEventListener("pointerdown",e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e);});
+joy.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer){e.preventDefault();setJoy(e);}});
 function resetJoy(){joyPointer=null;joyX=joyY=0;stick.style.transform="translate(0,0)";}
-joy.addEventListener("pointerup",resetJoy); joy.addEventListener("pointercancel",resetJoy);
-document.querySelector("#runButton").addEventListener("pointerdown",()=>running=true);
-["pointerup","pointercancel","pointerleave"].forEach(ev=>document.querySelector("#runButton").addEventListener(ev,()=>running=false));
-document.querySelector("#jumpButton").addEventListener("click",()=>{camera.position.y=2.25;setTimeout(()=>camera.position.y=1.7,330);});
+joy.addEventListener("pointerup",resetJoy); joy.addEventListener("pointercancel",resetJoy); joy.addEventListener("lostpointercapture",resetJoy);
+
+// RUN is hold-to-run. Pointer capture ensures release is detected even if the finger drifts.
+const runButton=document.querySelector("#runButton");
+runButton.addEventListener("pointerdown",e=>{e.preventDefault();running=true;runButton.setPointerCapture(e.pointerId);});
+function stopRunning(){running=false;}
+runButton.addEventListener("pointerup",stopRunning);
+runButton.addEventListener("pointercancel",stopRunning);
+runButton.addEventListener("lostpointercapture",stopRunning);
+
+// Jump uses a small physics arc; the camera follows the offset every animation frame.
+let jumpHeight=0, jumpVelocity=0;
+const jumpButton=document.querySelector("#jumpButton");
+jumpButton.addEventListener("pointerdown",e=>{
+  e.preventDefault();
+  if(jumpHeight<=0.001){jumpVelocity=6.2;}
+});
 
 let lookPointer=null,lastX=0,lastY=0;
 renderer.domElement.addEventListener("pointerdown",e=>{lookPointer=e.pointerId;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
@@ -231,7 +245,7 @@ const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.04);
-  const forward=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)-joyY;
+  const forward=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)+joyY;
   const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;
   const length=Math.hypot(forward,side);
   const pace=running?9:5;
@@ -241,7 +255,10 @@ function animate(){
     player.z+=(Math.cos(player.yaw)*f+Math.sin(player.yaw)*s)*pace*dt;
   }
   const terrainY=terrainHeight(player.x, player.z) + 0.1;
-  camera.position.set(player.x,terrainY+1.7,player.z);
+  jumpVelocity-=16*dt;
+  jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
+  if(jumpHeight===0) jumpVelocity=0;
+  camera.position.set(player.x,terrainY+1.7+jumpHeight,player.z);
   camera.rotation.order="YXZ";camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
   renderer.render(scene,camera);
 }
