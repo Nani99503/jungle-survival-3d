@@ -306,7 +306,7 @@ const canopyLeafMat = new THREE.MeshStandardMaterial({
   map: leafTexture, color: 0xffffff, roughness: 0.82,
   metalness: 0, side: THREE.DoubleSide
 });
-const canopyLeafMesh = new THREE.InstancedMesh(canopyLeafGeo, canopyLeafMat, 118000);
+const canopyLeafMesh = new THREE.InstancedMesh(canopyLeafGeo, canopyLeafMat, 150000);
 canopyLeafMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
 const leafWorldDummy = new THREE.Object3D();
 const leafWorldColor = new THREE.Color();
@@ -325,8 +325,31 @@ function addBranch(tree, start, end, radius, scale) {
   tree.add(branch);
 }
 
+
+function addButtressRoot(tree, start, middle, end, scale) {
+  const curve = new THREE.CatmullRomCurve3([start, middle, end]);
+  const segments = 7;
+  for (let s = 0; s < segments; s++) {
+    const p0 = curve.getPoint(s / segments);
+    const p1 = curve.getPoint((s + 1) / segments);
+    const axis = new THREE.Vector3().subVectors(p1, p0);
+    const t = (s + 0.5) / segments;
+    const baseRadius = (0.34 * (1 - t) + 0.018) * scale;
+    const tipRadius = (0.34 * (1 - (s + 1) / segments) + 0.012) * scale;
+    const rootSegment = new THREE.Mesh(
+      new THREE.CylinderGeometry(tipRadius, baseRadius, axis.length(), 8, 1),
+      trunkMat
+    );
+    rootSegment.position.copy(p0).add(p1).multiplyScalar(0.5);
+    rootSegment.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis.normalize());
+    rootSegment.castShadow = true;
+    rootSegment.receiveShadow = true;
+    tree.add(rootSegment);
+  }
+}
+
 function addLeaf(localPosition, localDirection, tree, leafLength, huePick) {
-  if (canopyLeafIndex >= 118000) return;
+  if (canopyLeafIndex >= 150000) return;
   const worldPosition = tree.localToWorld(localPosition.clone());
   const worldDirection = localDirection.clone().normalize().transformDirection(tree.matrixWorld);
   const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), worldDirection);
@@ -375,13 +398,25 @@ for (let i = 0; i < 190; i++) {
   for (let r = 0; r < rootCount; r++) {
     const a = (r / rootCount) * Math.PI * 2 + (random() - 0.5) * 0.55;
     const reach = (0.75 + random() * 1.0) * scale;
-    const rootStart = new THREE.Vector3(Math.cos(a) * 0.12 * scale, 0.34 * scale, Math.sin(a) * 0.12 * scale);
-    const rootEnd = new THREE.Vector3(Math.cos(a) * reach, 0.045 * scale, Math.sin(a) * reach);
-    addBranch(tree, rootStart, rootEnd, 0.23 + random() * 0.08, 1);
+    const rootStart = new THREE.Vector3(Math.cos(a) * 0.12 * scale, 0.48 * scale, Math.sin(a) * 0.12 * scale);
+    const rootMid = new THREE.Vector3(Math.cos(a) * reach * 0.58, 0.19 * scale, Math.sin(a) * reach * 0.58);
+    const rootEnd = new THREE.Vector3(Math.cos(a) * reach, 0.025 * scale, Math.sin(a) * reach);
+    addButtressRoot(tree, rootStart, rootMid, rootEnd, scale);
+    // Fine surface roots fork away from the main buttress and settle into the soil.
+    if (r % 2 === 0) {
+      const forkAngle = a + (random() - 0.5) * 0.75;
+      const forkStart = rootMid.clone();
+      const forkEnd = rootMid.clone().add(new THREE.Vector3(
+        Math.cos(forkAngle) * (0.55 + random() * 0.55) * scale,
+        -0.13 * scale,
+        Math.sin(forkAngle) * (0.55 + random() * 0.55) * scale
+      ));
+      addBranch(tree, forkStart, forkEnd, 0.055 + random() * 0.025, scale);
+    }
   }
 
   // A non-symmetrical crown: primary limbs split into smaller, angled branches.
-  const limbCount = 8 + Math.floor(random() * 6);
+  const limbCount = 10 + Math.floor(random() * 5);
   for (let b = 0; b < limbCount; b++) {
     const a = (b / limbCount) * Math.PI * 2 + (random() - 0.5) * 0.8;
     const startY = (3.25 + random() * 2.1) * scale;
@@ -396,7 +431,7 @@ for (let i = 0; i < 190; i++) {
     addBranch(tree, start, end, (0.105 + random() * 0.045), scale);
 
     // Two or three secondary twigs split off at different points on each limb.
-    const twigCount = 3 + Math.floor(random() * 2);
+    const twigCount = 4 + Math.floor(random() * 2);
     for (let t = 0; t < twigCount; t++) {
       const along = 0.42 + random() * 0.58;
       const base = start.clone().lerp(end, along);
@@ -410,19 +445,19 @@ for (let i = 0; i < 190; i++) {
       addBranch(tree, base, twigEnd, 0.045 + random() * 0.025, scale);
 
       // Leaves grow in small overlapping sprays along the twig, not as a ball.
-      const leafCount = 19 + Math.floor(random() * 12);
+      const leafCount = 25 + Math.floor(random() * 13);
       for (let l = 0; l < leafCount; l++) {
         const alongTwig = 0.12 + random() * 0.98;
         const leafBase = base.clone().lerp(twigEnd, alongTwig);
         const side = random() * Math.PI * 2;
-        const spread = (0.16 + random() * 0.34) * scale;
+        const spread = (0.20 + random() * 0.42) * scale;
         leafBase.add(new THREE.Vector3(Math.cos(side) * spread, (random() - 0.25) * spread, Math.sin(side) * spread));
         const leafDirection = new THREE.Vector3(
           Math.cos(side) * (0.45 + random() * 0.7),
           (random() - 0.15) * 0.9,
           Math.sin(side) * (0.45 + random() * 0.7)
         ).add(twigEnd.clone().sub(base).normalize().multiplyScalar(0.25));
-        addLeaf(leafBase, leafDirection, tree, 0.50 + random() * 0.48, Math.floor(random() * leafTones.length));
+        addLeaf(leafBase, leafDirection, tree, 0.54 + random() * 0.50, Math.floor(random() * leafTones.length));
       }
     }
   }
