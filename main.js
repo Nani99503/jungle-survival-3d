@@ -1421,6 +1421,86 @@ for (let i = 0; i < 18; i++) {
 floatingLeaves.count = 18;
 scene.add(floatingLeaves);
 
+// Compact jungle cascade: a translucent animated water curtain with a foamy plunge pool.
+const cascadeT = 0.365;
+const cascadePoint = streamCurve.getPoint(cascadeT);
+const cascadeTangent = streamCurve.getTangent(cascadeT);
+const cascadeSide = new THREE.Vector3(-cascadeTangent.z, 0, cascadeTangent.x).normalize();
+const cascadeBaseY = terrainHeight(cascadePoint.x, cascadePoint.z) + 0.46;
+const cascadeWidth = 5.4;
+const cascadeHeight = 2.65;
+const cascadeGeo = new THREE.PlaneGeometry(cascadeWidth, cascadeHeight, 18, 12);
+const cascadeMat = new THREE.ShaderMaterial({
+  uniforms: { uTime: { value: 0 } },
+  transparent: true, depthWrite: false, side: THREE.DoubleSide,
+  vertexShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      vec3 p = position;
+      p.x += sin(uv.y * 18.0 + uTime * 1.8 + uv.x * 7.0) * 0.035;
+      p.z += cos(uv.y * 13.0 - uTime * 1.4 + uv.x * 9.0) * 0.025;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec2 vUv;
+    void main() {
+      float streak = sin(vUv.x * 95.0 + sin(vUv.y * 16.0 - uTime * 3.0) * 2.2 - uTime * 5.0);
+      float fine = sin(vUv.x * 173.0 - uTime * 6.0 + vUv.y * 21.0);
+      float flow = 0.62 + 0.2 * streak + 0.12 * fine;
+      float edge = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
+      float fade = smoothstep(0.0, 0.13, vUv.y) * (1.0 - smoothstep(0.82, 1.0, vUv.y));
+      float alpha = (0.24 + flow * 0.34) * edge * fade;
+      vec3 color = mix(vec3(0.16, 0.48, 0.53), vec3(0.76, 0.91, 0.88), flow);
+      gl_FragColor = vec4(color, alpha);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const cascade = new THREE.Mesh(cascadeGeo, cascadeMat);
+cascade.position.set(cascadePoint.x, cascadeBaseY + cascadeHeight * 0.48, cascadePoint.z);
+cascade.rotation.y = Math.atan2(cascadeSide.z, cascadeSide.x);
+scene.add(cascade);
+
+// Dark boulders frame the falling water and help anchor it into the riverbank.
+const cascadeRockGeo = new THREE.DodecahedronGeometry(1, 1);
+const cascadeRockMat = new THREE.MeshStandardMaterial({ color: 0x4e6256, roughness: 0.94 });
+for (let sideSign of [-1, 1]) {
+  for (let i = 0; i < 5; i++) {
+    const rock = new THREE.Mesh(cascadeRockGeo, cascadeRockMat);
+    const spread = 2.45 + random() * 1.15;
+    const x = cascadePoint.x + cascadeSide.x * sideSign * spread + (random() - 0.5) * 0.65;
+    const z = cascadePoint.z + cascadeSide.z * sideSign * spread + (random() - 0.5) * 0.65;
+    const size = 0.55 + random() * 0.85;
+    rock.position.set(x, terrainHeight(x, z) + size * 0.28, z);
+    rock.scale.set(size * 1.25, size * 0.78, size);
+    rock.rotation.set(random() * 0.5, random() * Math.PI, random() * 0.5);
+    rock.castShadow = true;
+    rock.receiveShadow = true;
+    scene.add(rock);
+  }
+}
+
+// Plunge-pool foam and rising droplets use instancing to keep draw calls low.
+const plungeFoam = new THREE.Mesh(
+  new THREE.CircleGeometry(3.1, 48),
+  new THREE.MeshBasicMaterial({ color: 0xe0f5ef, transparent: true, opacity: 0.28, depthWrite: false })
+);
+plungeFoam.rotation.x = -Math.PI / 2;
+plungeFoam.position.set(cascadePoint.x, cascadeBaseY + 0.08, cascadePoint.z);
+plungeFoam.scale.set(1.45, 0.7, 1);
+scene.add(plungeFoam);
+const splashGeo = new THREE.SphereGeometry(0.075, 6, 5);
+const splashMat = new THREE.MeshBasicMaterial({ color: 0xd9f2ef, transparent: true, opacity: 0.78 });
+const splashDrops = new THREE.InstancedMesh(splashGeo, splashMat, 36);
+const splashData = [];
+for (let i = 0; i < 36; i++) splashData.push({ phase: random(), angle: random() * Math.PI * 2, radius: 0.35 + random() * 2.0 });
+scene.add(splashDrops);
+
 // Wind gently moves whole tree silhouettes. The motion is intentionally restrained
 // so the forest remains comfortable to view and inexpensive on mobile GPUs.
 trees.children.forEach((tree, index) => {
@@ -1565,6 +1645,20 @@ function animate(now = 0) {
   }
   // Water shader and drifting ripple rings animate together along the stream.
   waterUniforms.uTime.value = elapsed;
+  cascadeMat.uniforms.uTime.value = elapsed;
+  for (let i = 0; i < splashData.length; i++) {
+    const drop = splashData[i];
+    const phase = (drop.phase + elapsed * 0.72) % 1;
+    const radius = drop.radius * (0.35 + phase * 0.75);
+    const x = cascadePoint.x + Math.cos(drop.angle) * radius;
+    const z = cascadePoint.z + Math.sin(drop.angle) * radius * 0.58;
+    bankDummy.position.set(x, cascadeBaseY + 0.12 + Math.sin(phase * Math.PI) * (0.35 + drop.radius * 0.22), z);
+    bankDummy.scale.setScalar(0.45 + (1 - phase) * 0.65);
+    bankDummy.updateMatrix();
+    splashDrops.setMatrixAt(i, bankDummy.matrix);
+  }
+  splashDrops.instanceMatrix.needsUpdate = true;
+  plungeFoam.material.opacity = 0.2 + Math.sin(elapsed * 2.1) * 0.07;
   for (let i = 0; i < floatingLeafData.length; i++) {
     const leaf = floatingLeafData[i];
     const t = (leaf.t + elapsed * 0.009) % 1;
