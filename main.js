@@ -207,15 +207,34 @@ let joyX=0, joyY=0, running=false;
 const joy=document.querySelector("#joystick"), stick=document.querySelector("#stick");
 let joyPointer=null;
 function setJoy(e){
-  const r=joy.getBoundingClientRect(), dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
-  const max=Math.max(20, r.width*0.31), len=Math.hypot(dx,dy)||1, k=Math.min(1,max/len);
-  joyX=dx*k/max; joyY=dy*k/max;
-  stick.style.transform=`translate(${joyX*max}px,${joyY*max}px)`;
+  const r=joy.getBoundingClientRect();
+  const dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+  const radius=Math.max(24, Math.min(r.width,r.height)*0.34);
+  const distance=Math.hypot(dx,dy);
+  const scale=distance>radius ? radius/distance : 1;
+  const px=dx*scale, py=dy*scale;
+  joyX=px/radius;
+  joyY=py/radius;
+  stick.style.transform=`translate3d(${px}px,${py}px,0)`;
 }
-joy.addEventListener("pointerdown",e=>{e.preventDefault();joyPointer=e.pointerId;joy.setPointerCapture(e.pointerId);setJoy(e);});
-joy.addEventListener("pointermove",e=>{if(e.pointerId===joyPointer){e.preventDefault();setJoy(e);}});
-function resetJoy(){joyPointer=null;joyX=joyY=0;stick.style.transform="translate(0,0)";}
-joy.addEventListener("pointerup",resetJoy); joy.addEventListener("pointercancel",resetJoy); joy.addEventListener("lostpointercapture",resetJoy);
+joy.addEventListener("pointerdown",e=>{
+  e.preventDefault(); e.stopPropagation();
+  if(joyPointer!==null) return;
+  joyPointer=e.pointerId;
+  joy.setPointerCapture(e.pointerId);
+  setJoy(e);
+});
+joy.addEventListener("pointermove",e=>{
+  if(e.pointerId!==joyPointer) return;
+  e.preventDefault(); setJoy(e);
+});
+function resetJoy(){
+  joyPointer=null; joyX=0; joyY=0;
+  stick.style.transform="translate3d(0,0,0)";
+}
+joy.addEventListener("pointerup",resetJoy);
+joy.addEventListener("pointercancel",resetJoy);
+joy.addEventListener("lostpointercapture",resetJoy);
 
 // RUN is hold-to-run. Pointer capture ensures release is detected even if the finger drifts.
 const runButton=document.querySelector("#runButton");
