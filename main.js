@@ -221,6 +221,26 @@ const grassMaterial = new THREE.MeshStandardMaterial({
   color: 0x789b50, roughness: 1, side: THREE.DoubleSide,
   emissive: 0x17240c, emissiveIntensity: 0.18
 });
+// Per-instance wind animation keeps each grass blade moving at a slightly different phase.
+grassMaterial.onBeforeCompile = shader => {
+  shader.uniforms.uGrassTime = { value: 0 };
+  shader.vertexShader = shader.vertexShader.replace(
+    "#include <common>",
+    "#include <common>\\nuniform float uGrassTime;"
+  );
+  shader.vertexShader = shader.vertexShader.replace(
+    "#include <begin_vertex>",
+    `#include <begin_vertex>
+    #ifdef USE_INSTANCING
+      float grassPhase = uGrassTime * 1.55 + instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.27;
+      float grassBend = sin(grassPhase) * 0.11 * max(position.y, 0.0);
+      transformed.x += grassBend;
+      transformed.z += cos(grassPhase * 0.83) * 0.045 * max(position.y, 0.0);
+    #endif`
+  );
+  grassMaterial.userData.windShader = shader;
+};
+grassMaterial.customProgramCacheKey = () => "jungle-grass-wind-v1";
 const grassCount = 1850;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
@@ -351,9 +371,55 @@ const streamGeometry = new THREE.BufferGeometry();
 streamGeometry.setAttribute("position", new THREE.Float32BufferAttribute(streamPositions, 3));
 streamGeometry.setIndex(streamIndices);
 streamGeometry.computeVertexNormals();
-const streamMaterial = new THREE.MeshStandardMaterial({
-  color: 0x238ca2, roughness: 0.12, metalness: 0.22,
-  transparent: true, opacity: 0.96, side: THREE.DoubleSide
+// Animated water surface: layered waves, moving light bands and a view-angle sheen.
+const waterUniforms = { uTime: { value: 0 } };
+const streamMaterial = new THREE.ShaderMaterial({
+  uniforms: waterUniforms,
+  transparent: true,
+  side: THREE.DoubleSide,
+  depthWrite: true,
+  vertexShader: `
+    uniform float uTime;
+    varying vec3 vWorldPosition;
+    varying vec3 vWorldNormal;
+    varying float vWave;
+    void main() {
+      vec3 p = position;
+      float waveA = sin(p.x * 0.48 + p.z * 0.22 + uTime * 1.25);
+      float waveB = sin(p.z * 0.72 - uTime * 0.86 + p.x * 0.16);
+      float wave = waveA * 0.045 + waveB * 0.026;
+      p.y += wave;
+      vWave = waveA * 0.5 + waveB * 0.5;
+      vec4 worldPosition = modelMatrix * vec4(p, 1.0);
+      vWorldPosition = worldPosition.xyz;
+      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      gl_Position = projectionMatrix * viewMatrix * worldPosition;
+    }
+  `,
+  fragmentShader: `
+    uniform float uTime;
+    varying vec3 vWorldPosition;
+    varying vec3 vWorldNormal;
+    varying float vWave;
+    void main() {
+      vec3 N = normalize(vWorldNormal);
+      vec3 V = normalize(cameraPosition - vWorldPosition);
+      float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
+      float flow = sin(vWorldPosition.x * 1.7 + vWorldPosition.z * 0.42 - uTime * 2.1);
+      float crossFlow = sin(vWorldPosition.z * 2.4 + vWorldPosition.x * 0.65 + uTime * 1.35);
+      float sparkle = pow(max(0.0, flow * crossFlow * 0.5 + 0.5), 9.0);
+      float bands = smoothstep(0.72, 0.98, sin(vWorldPosition.x * 0.8 + vWorldPosition.z * 1.3 - uTime * 1.7));
+      vec3 deepWater = vec3(0.018, 0.19, 0.22);
+      vec3 shallowWater = vec3(0.045, 0.39, 0.43);
+      vec3 color = mix(deepWater, shallowWater, 0.42 + vWave * 0.16);
+      color += vec3(0.10, 0.25, 0.25) * bands * 0.25;
+      color += vec3(0.48, 0.72, 0.68) * sparkle * 0.42;
+      color += vec3(0.22, 0.38, 0.34) * fresnel * 0.42;
+      gl_FragColor = vec4(color, 0.97);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
 });
 const stream = new THREE.Mesh(streamGeometry, streamMaterial);
 stream.receiveShadow = true;
@@ -380,7 +446,7 @@ for (let i = 0; i < 18; i++) {
 const poolX = 10, poolZ = -35;
 const pool = new THREE.Mesh(
   new THREE.CircleGeometry(7.2, 64),
-  new THREE.MeshStandardMaterial({ color: 0x238ca2, roughness: 0.12, metalness: 0.22, transparent: true, opacity: 0.97 })
+  streamMaterial
 );
 pool.rotation.x = -Math.PI / 2;
 pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.55, poolZ);
@@ -391,7 +457,7 @@ scene.add(pool);
 // so the forest remains comfortable to view and inexpensive on mobile GPUs.
 trees.children.forEach((tree, index) => {
   tree.userData.windPhase = index * 0.61;
-  tree.userData.windAmount = 0.008 + (index % 5) * 0.0018;
+  tree.userData.windAmount = 0.012 + (index % 5) * 0.0022;
 });
 
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
@@ -511,13 +577,19 @@ function animate(){
   // Soft canopy sway simulates a light breeze without moving tree bases.
   for (const tree of trees.children) {
     tree.rotation.z = Math.sin(elapsed * 0.72 + tree.userData.windPhase) * tree.userData.windAmount;
+    tree.rotation.x = Math.cos(elapsed * 0.53 + tree.userData.windPhase * 1.3) * tree.userData.windAmount * 0.42;
   }
-  // Water highlights travel along the stream at staggered speeds.
+  // Water shader and drifting ripple rings animate together along the stream.
+  waterUniforms.uTime.value = elapsed;
+  if (grassMaterial.userData.windShader) grassMaterial.userData.windShader.uniforms.uGrassTime.value = elapsed;
   for (const ring of ripples) {
-    const phase = (elapsed * 0.34 + ring.userData.phase) % 1;
-    const size = 0.65 + phase * 2.2;
+    const phase = (elapsed * 0.055 + ring.userData.phase / (Math.PI * 2)) % 1;
+    const point = streamCurve.getPoint(phase);
+    ring.position.set(point.x, terrainHeight(point.x, point.z) + 0.54, point.z);
+    const pulse = (elapsed * 0.62 + ring.userData.phase) % 1;
+    const size = 0.42 + pulse * 1.7;
     ring.scale.set(size, size, size);
-    ring.material.opacity = 0.2 * (1 - phase);
+    ring.material.opacity = 0.24 * (1 - pulse);
   }
   const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyY;
   const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;
