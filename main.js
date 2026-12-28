@@ -505,12 +505,12 @@ const fernLeafMats = [0x315f32,0x477b3b,0x5b9148,0x729f50].map(color =>
 const fernStemMat = new THREE.MeshStandardMaterial({ color: 0x536c36, roughness: 1 });
 const fernColonies = new THREE.Group();
 scene.add(fernColonies);
-for (let i = 0; i < 72; i++) {
+for (let i = 0; i < 30; i++) {
   const a = random() * Math.PI * 2;
   const r = 5 + Math.sqrt(random()) * 39;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   const fern = new THREE.Group();
-  const frondCount = 5 + Math.floor(random() * 4);
+  const frondCount = 4 + Math.floor(random() * 3);
   for (let f = 0; f < frondCount; f++) {
     const angle = (f / frondCount) * Math.PI * 2 + random() * 0.45;
     const length = 0.72 + random() * 0.72;
@@ -525,8 +525,8 @@ for (let i = 0; i < 72; i++) {
     fern.add(stem);
 
     // Alternating leaflets form a feathered fern silhouette along each curved frond.
-    for (let pair = 0; pair < 9; pair++) {
-      const t = 0.16 + pair * 0.085;
+    for (let pair = 0; pair < 7; pair++) {
+      const t = 0.18 + pair * 0.105;
       const center = direction.clone().multiplyScalar(t);
       const taper = 1 - t * 0.72;
       for (const side of [-1, 1]) {
@@ -550,6 +550,8 @@ for (let i = 0; i < 72; i++) {
   }
   fern.position.set(x, terrainHeight(x,z) + 0.025, z);
   fern.rotation.y = random() * Math.PI * 2;
+  fern.userData.windPhase = random() * Math.PI * 2;
+  fern.userData.windAmount = 0.025 + random() * 0.018;
   fern.scale.setScalar(0.72 + random() * 0.65);
   fernColonies.add(fern);
 }
@@ -830,6 +832,10 @@ function animate(){
   for (const tree of trees.children) {
     tree.rotation.z = Math.sin(elapsed * 0.72 + tree.userData.windPhase) * tree.userData.windAmount;
     tree.rotation.x = Math.cos(elapsed * 0.53 + tree.userData.windPhase * 1.3) * tree.userData.windAmount * 0.42;
+  }
+  for (const fern of fernColonies.children) {
+    fern.rotation.x = Math.sin(elapsed * 1.05 + fern.userData.windPhase) * fern.userData.windAmount;
+    fern.rotation.z = Math.cos(elapsed * 0.82 + fern.userData.windPhase) * fern.userData.windAmount * 0.7;
   }
   // Water shader and drifting ripple rings animate together along the stream.
   waterUniforms.uTime.value = elapsed;
