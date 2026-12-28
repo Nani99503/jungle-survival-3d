@@ -234,6 +234,47 @@ const dustMaterial = new THREE.ShaderMaterial({
 const forestDust = new THREE.Points(dustGeometry, dustMaterial);
 scene.add(forestDust);
 
+// Fireflies: soft bioluminescent points drift through the understory.
+const fireflyCount = 180;
+const fireflyPositions = new Float32Array(fireflyCount*3);
+const fireflyPhases = new Float32Array(fireflyCount);
+for(let i=0;i<fireflyCount;i++){
+  const a=i*2.399963, radius=7+(i%29)*1.05;
+  fireflyPositions[i*3]=Math.cos(a)*radius;
+  fireflyPositions[i*3+1]=0.45+(i%17)*0.34;
+  fireflyPositions[i*3+2]=Math.sin(a)*radius-12;
+  fireflyPhases[i]=(i*0.754877)%1;
+}
+const fireflyGeometry=new THREE.BufferGeometry();
+fireflyGeometry.setAttribute("position",new THREE.BufferAttribute(fireflyPositions,3));
+fireflyGeometry.setAttribute("aPhase",new THREE.BufferAttribute(fireflyPhases,1));
+const fireflyMaterial=new THREE.ShaderMaterial({
+  uniforms:{uTime:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
+  vertexShader:`
+    uniform float uTime; attribute float aPhase; varying float vGlow;
+    void main(){
+      vec3 p=position;
+      p.x+=sin(uTime*0.32+aPhase*18.0)*0.72;
+      p.y+=sin(uTime*0.58+aPhase*31.0)*0.42;
+      p.z+=cos(uTime*0.27+aPhase*22.0)*0.62;
+      vec4 mv=modelViewMatrix*vec4(p,1.0);
+      gl_Position=projectionMatrix*mv;
+      gl_PointSize=clamp(4.2*(34.0/max(1.0,-mv.z)),1.2,5.0);
+      vGlow=0.22+0.78*(0.5+0.5*sin(uTime*1.7+aPhase*40.0));
+    }`,
+  fragmentShader:`
+    varying float vGlow;
+    void main(){
+      vec2 p=gl_PointCoord-0.5; float d=length(p);
+      float halo=exp(-d*8.0); float core=1.0-smoothstep(0.02,0.18,d);
+      gl_FragColor=vec4(0.72,1.0,0.42,(halo*0.22+core*0.78)*vGlow);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }`
+});
+const fireflies=new THREE.Points(fireflyGeometry,fireflyMaterial);
+scene.add(fireflies);
+
 // Layered ground mist sprites drift slowly through clearings. A soft radial
 // texture avoids hard billboard edges and complements the scene's distance fog.
 const mistCanvas = document.createElement("canvas");
@@ -1538,12 +1579,26 @@ playerVisual.add(characterRoot);
 
 // Detailed smooth survival explorer model: layered clothing, facial features,
 // articulated limbs, backpack equipment and refined materials.
-const skinMat = new THREE.MeshStandardMaterial({color:0xb9825d,roughness:0.78});
-const skinLightMat = new THREE.MeshStandardMaterial({color:0xc99570,roughness:0.82});
-const shirtMat = new THREE.MeshStandardMaterial({color:0x536747,roughness:0.91});
-const shirtDarkMat = new THREE.MeshStandardMaterial({color:0x354a35,roughness:0.95});
-const trouserMat = new THREE.MeshStandardMaterial({color:0x393f32,roughness:0.94});
-const trouserLightMat = new THREE.MeshStandardMaterial({color:0x515744,roughness:0.94});
+// Fine procedural fabric grain gives the explorer's clothes a woven PBR surface.
+const fabricCanvas = document.createElement("canvas");
+fabricCanvas.width = 128; fabricCanvas.height = 128;
+const fabricCtx = fabricCanvas.getContext("2d");
+fabricCtx.fillStyle = "#858585"; fabricCtx.fillRect(0,0,128,128);
+for(let y=0;y<128;y++) for(let x=0;x<128;x++){
+  const n=112+Math.floor(random()*42);
+  fabricCtx.fillStyle="rgba("+n+","+n+","+n+",0.22)"; fabricCtx.fillRect(x,y,1,1);
+}
+fabricCtx.strokeStyle="rgba(35,35,35,0.18)";
+for(let i=0;i<128;i+=4){fabricCtx.beginPath();fabricCtx.moveTo(i,0);fabricCtx.lineTo(i,128);fabricCtx.stroke();}
+const fabricTexture = new THREE.CanvasTexture(fabricCanvas);
+fabricTexture.wrapS=fabricTexture.wrapT=THREE.RepeatWrapping;
+fabricTexture.repeat.set(2,3); fabricTexture.colorSpace=THREE.SRGBColorSpace;
+const skinMat = new THREE.MeshPhysicalMaterial({color:0xb9825d,roughness:0.72,clearcoat:0.08,clearcoatRoughness:0.82});
+const skinLightMat = new THREE.MeshPhysicalMaterial({color:0xc99570,roughness:0.76,clearcoat:0.06});
+const shirtMat = new THREE.MeshPhysicalMaterial({color:0x536747,map:fabricTexture,roughness:0.94,bumpMap:fabricTexture,bumpScale:0.018});
+const shirtDarkMat = new THREE.MeshStandardMaterial({color:0x354a35,roughness:0.96,map:fabricTexture});
+const trouserMat = new THREE.MeshPhysicalMaterial({color:0x393f32,map:fabricTexture,roughness:0.97,bumpMap:fabricTexture,bumpScale:0.022});
+const trouserLightMat = new THREE.MeshStandardMaterial({color:0x515744,roughness:0.96,map:fabricTexture});
 const bootMat = new THREE.MeshStandardMaterial({color:0x211f19,roughness:0.88});
 const bootTrimMat = new THREE.MeshStandardMaterial({color:0x756345,roughness:0.82});
 const hairMat = new THREE.MeshStandardMaterial({color:0x211b16,roughness:0.92});
@@ -1905,6 +1960,7 @@ function animate(now = 0) {
   const elapsed = clock.getElapsedTime();
   shaftUniforms.uTime.value = elapsed;
   dustMaterial.uniforms.uTime.value = elapsed;
+  fireflyMaterial.uniforms.uTime.value = elapsed;
   for (const mist of mistLayers) {
     mist.position.x = mist.userData.baseX + Math.sin(elapsed * 0.075 + mist.userData.phase) * 1.8;
     mist.position.z += Math.sin(elapsed * 0.045 + mist.userData.phase) * 0.0015;
