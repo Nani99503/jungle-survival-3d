@@ -166,7 +166,7 @@ for (let k = 0; k <= 6; k++) {
 canopyLeafGeo.setAttribute("position",new THREE.Float32BufferAttribute(canopyLeafVerts,3));
 canopyLeafGeo.setIndex(canopyLeafIndices); canopyLeafGeo.computeVertexNormals();
 const canopyLeafMat = new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.78,side:THREE.DoubleSide});
-const canopyLeafMesh = new THREE.InstancedMesh(canopyLeafGeo,canopyLeafMat,12000);
+const canopyLeafMesh = new THREE.InstancedMesh(canopyLeafGeo,canopyLeafMat,42000);
 canopyLeafMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
 const leafWorldDummy = new THREE.Object3D(), leafWorldColor = new THREE.Color();
 let canopyLeafIndex = 0;
@@ -217,29 +217,27 @@ for(let i=0;i<190;i++){
     [-1.05, 5.35, -0.85, 0.76]
   ];
   for (const [cx, cy, cz, size] of canopyParts) {
-    const foliage = new THREE.Mesh(canopyGeo, leafMats[Math.floor(random() * leafMats.length)]);
-    foliage.position.set(cx * scale, cy * scale, cz * scale);
-    foliage.scale.set(size * scale, size * 0.82 * scale, size * scale);
-    foliage.rotation.y = random() * Math.PI;
-    foliage.castShadow = i < 42 && random() > 0.72;
-    canopy.add(foliage);
+    // Build each crown from individual leaves only: no hidden sphere/ball canopy.
     const treeRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tree.rotation.y, 0));
     const clusterCenter = new THREE.Vector3(cx * scale, cy * scale, cz * scale);
-    for (let leafIndex = 0; leafIndex < 10 && canopyLeafIndex < 12000; leafIndex++) {
-      const azimuth = random() * Math.PI * 2, elevation = (random() - 0.5) * 1.75;
-      const radial = new THREE.Vector3(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).normalize();
-      const localPoint = clusterCenter.clone().add(new THREE.Vector3(radial.x*size*scale*1.48,radial.y*size*scale*1.22,radial.z*size*scale*1.48));
+    for (let leafIndex = 0; leafIndex < 36 && canopyLeafIndex < 42000; leafIndex++) {
+      const azimuth = random() * Math.PI * 2;
+      const elevation = (random() - 0.5) * 2.25;
+      const radial = new THREE.Vector3(Math.cos(azimuth)*Math.cos(elevation), Math.sin(elevation), Math.sin(azimuth)*Math.cos(elevation)).normalize();
+      const depth = 0.58 + random() * 0.62;
+      const localPoint = clusterCenter.clone().add(new THREE.Vector3(radial.x*size*scale*1.12*depth, radial.y*size*scale*0.92*depth, radial.z*size*scale*1.12*depth));
       const worldPosition = localPoint.applyQuaternion(treeRotation).add(tree.position);
       const worldNormal = radial.clone().applyQuaternion(treeRotation).normalize();
-      const leafQuaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),worldNormal);
-      leafQuaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),random()*Math.PI*2));
-      const leafScale = 0.65 + random()*0.72;
+      const leafQuaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), worldNormal);
+      leafQuaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), random()*Math.PI*2));
+      const leafScale = 0.48 + random()*0.48;
       leafWorldDummy.position.copy(worldPosition); leafWorldDummy.quaternion.copy(leafQuaternion);
       leafWorldDummy.scale.set(leafScale,leafScale,leafScale); leafWorldDummy.updateMatrix();
-      canopyLeafMesh.setMatrixAt(canopyLeafIndex,leafWorldDummy.matrix);
-      const tones=[0x79a94d,0x4d873d,0x356d35,0x91b85a,0x285a30];
+      canopyLeafMesh.setMatrixAt(canopyLeafIndex, leafWorldDummy.matrix);
+      const tones=[0x88ad58,0x6f9b49,0x4d873d,0x356d35,0xa0bd69,0x285a30,0x5e9145];
       leafWorldColor.setHex(tones[Math.floor(random()*tones.length)]);
-      canopyLeafMesh.setColorAt(canopyLeafIndex,leafWorldColor); canopyLeafIndex++;
+      canopyLeafMesh.setColorAt(canopyLeafIndex, leafWorldColor);
+      canopyLeafIndex++;
     }
   }
   tree.add(canopy);
