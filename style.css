@@ -18,7 +18,7 @@
   padding:28px;text-align:center;background:#101b13;color:#f3f1e7;
   font-size:14px;letter-spacing:1px;
 }
-.rotate-overlay .rotate-icon{font-size:42px;line-height:1}
+.rotate-overlay .rotate-icon{font-size:42px;line-height:1}.rotate-overlay button{margin-top:10px;padding:14px 28px;border:1px solid #b8d28b;border-radius:28px;background:#b8d28b;color:#142015;font-weight:800;letter-spacing:1px}.rotate-overlay small{max-width:320px;color:#b9c5b5;font-size:11px;line-height:1.5}
 @media (orientation:portrait){
   #game{width:100vw;height:100dvh;transform:none}
   .rotate-overlay{display:flex}
