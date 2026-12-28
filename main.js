@@ -311,6 +311,84 @@ for (let i = 0; i < 22; i++) {
   scene.add(flower);
 }
 
+// A winding forest stream adds a landmark and depth without external assets.
+const streamPoints = [
+  new THREE.Vector3(-31, 0, -62),
+  new THREE.Vector3(-23, 0, -45),
+  new THREE.Vector3(-27, 0, -28),
+  new THREE.Vector3(-17, 0, -10),
+  new THREE.Vector3(-21, 0, 10),
+  new THREE.Vector3(-10, 0, 31),
+  new THREE.Vector3(-14, 0, 55),
+  new THREE.Vector3(-4, 0, 78)
+];
+const streamCurve = new THREE.CatmullRomCurve3(streamPoints);
+const streamPositions = [];
+const streamIndices = [];
+const streamSegments = 150;
+for (let i = 0; i <= streamSegments; i++) {
+  const t = i / streamSegments;
+  const point = streamCurve.getPoint(t);
+  const tangent = streamCurve.getTangent(t);
+  const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+  const width = 2.2 + Math.sin(t * Math.PI * 9) * 0.35;
+  const left = point.clone().addScaledVector(side, width);
+  const right = point.clone().addScaledVector(side, -width);
+  left.y = terrainHeight(left.x, left.z) + 0.11;
+  right.y = terrainHeight(right.x, right.z) + 0.11;
+  streamPositions.push(left.x, left.y, left.z, right.x, right.y, right.z);
+  if (i < streamSegments) {
+    const n = i * 2;
+    streamIndices.push(n, n + 1, n + 2, n + 1, n + 3, n + 2);
+  }
+}
+const streamGeometry = new THREE.BufferGeometry();
+streamGeometry.setAttribute("position", new THREE.Float32BufferAttribute(streamPositions, 3));
+streamGeometry.setIndex(streamIndices);
+streamGeometry.computeVertexNormals();
+const streamMaterial = new THREE.MeshStandardMaterial({
+  color: 0x4b9b9b, roughness: 0.24, metalness: 0.08,
+  transparent: true, opacity: 0.88, side: THREE.DoubleSide
+});
+const stream = new THREE.Mesh(streamGeometry, streamMaterial);
+stream.receiveShadow = true;
+scene.add(stream);
+
+// Subtle moving highlights make the water read as flowing rather than a flat strip.
+const rippleMaterial = new THREE.MeshBasicMaterial({
+  color: 0xb6e5d0, transparent: true, opacity: 0.22, side: THREE.DoubleSide,
+  depthWrite: false
+});
+const ripples = [];
+for (let i = 0; i < 18; i++) {
+  const t = (i + 0.35) / 18;
+  const point = streamCurve.getPoint(t);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 20), rippleMaterial.clone());
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.set(point.x, terrainHeight(point.x, point.z) + 0.14, point.z);
+  ring.userData.phase = i * 0.47;
+  ripples.push(ring);
+  scene.add(ring);
+}
+
+// A small pool widens the stream at a bend and provides a clear water landmark.
+const poolX = -20, poolZ = -27;
+const pool = new THREE.Mesh(
+  new THREE.CircleGeometry(4.1, 40),
+  new THREE.MeshStandardMaterial({ color: 0x478f91, roughness: 0.2, metalness: 0.06, transparent: true, opacity: 0.9 })
+);
+pool.rotation.x = -Math.PI / 2;
+pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.13, poolZ);
+pool.scale.set(1.35, 0.78, 1);
+scene.add(pool);
+
+// Wind gently moves whole tree silhouettes. The motion is intentionally restrained
+// so the forest remains comfortable to view and inexpensive on mobile GPUs.
+trees.children.forEach((tree, index) => {
+  tree.userData.windPhase = index * 0.61;
+  tree.userData.windAmount = 0.008 + (index % 5) * 0.0018;
+});
+
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
 const keys = {};
 addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;});
@@ -377,7 +455,19 @@ renderer.domElement.addEventListener("pointercancel",()=>lookPointer=null);
 const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
+  const elapsed = clock.elapsedTime;
   const dt=Math.min(clock.getDelta(),0.04);
+  // Soft canopy sway simulates a light breeze without moving tree bases.
+  for (const tree of trees.children) {
+    tree.rotation.z = Math.sin(elapsed * 0.72 + tree.userData.windPhase) * tree.userData.windAmount;
+  }
+  // Water highlights travel along the stream at staggered speeds.
+  for (const ring of ripples) {
+    const phase = (elapsed * 0.34 + ring.userData.phase) % 1;
+    const size = 0.65 + phase * 2.2;
+    ring.scale.set(size, size, size);
+    ring.material.opacity = 0.2 * (1 - phase);
+  }
   const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyY;
   const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;
   const length=Math.hypot(forward,side);
