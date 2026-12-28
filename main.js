@@ -89,29 +89,60 @@ const barkCanvas = document.createElement("canvas");
 barkCanvas.width = 128; barkCanvas.height = 256;
 const barkCtx = barkCanvas.getContext("2d");
 barkCtx.fillStyle = "#493426"; barkCtx.fillRect(0, 0, 128, 256);
+// Fine grain, long fissures and lighter exposed ridges create layered bark detail.
 for (let i = 0; i < 95; i++) {
   const px = (i * 37) % 128;
-  barkCtx.strokeStyle = i % 4 === 0 ? "rgba(176,125,76,.22)" : "rgba(15,10,7,.2)";
+  barkCtx.strokeStyle = i % 4 === 0 ? "rgba(190,139,91,.30)" : "rgba(12,8,5,.34)";
   barkCtx.lineWidth = 1 + (i % 3);
   barkCtx.beginPath(); barkCtx.moveTo(px, 0);
-  barkCtx.lineTo(px + ((i % 5) - 2) * 3, 256); barkCtx.stroke();
+  barkCtx.bezierCurveTo(px + 5, 70, px - 5, 165, px + ((i % 5) - 2) * 3, 256);
+  barkCtx.stroke();
+}
+for (let i = 0; i < 1800; i++) {
+  const px = randomFloor() * 128, py = randomFloor() * 256;
+  barkCtx.fillStyle = i % 3 ? "rgba(8,7,5,.10)" : "rgba(210,160,105,.10)";
+  barkCtx.fillRect(px, py, 1, 2 + randomFloor() * 7);
 }
 const barkTexture = new THREE.CanvasTexture(barkCanvas);
 barkTexture.colorSpace = THREE.SRGBColorSpace;
 barkTexture.wrapS = barkTexture.wrapT = THREE.RepeatWrapping;
 barkTexture.repeat.set(1.5, 1);
 const trunkMat = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0xc1a184, roughness: 1 });
-const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a, 0x668d4b, 0x244a2b].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.98 }));
-const trunkGeo = new THREE.CylinderGeometry(0.19, 0.46, 5.5, 14, 3);
-const branchGeo = new THREE.CylinderGeometry(0.045, 0.095, 0.9, 7);
-// Irregular leaf-cluster geometry breaks the perfect-ball silhouette while staying low-poly.
-const canopyGeo = new THREE.SphereGeometry(1.55, 24, 16);
+// Procedural foliage texture: mottled greens, soft veins and tiny light gaps.
+const leafCanvas = document.createElement("canvas");
+leafCanvas.width = 256; leafCanvas.height = 256;
+const leafCtx = leafCanvas.getContext("2d");
+const leafGradient = leafCtx.createLinearGradient(0, 0, 256, 256);
+leafGradient.addColorStop(0, "#739b50");
+leafGradient.addColorStop(.48, "#376d37");
+leafGradient.addColorStop(1, "#173e25");
+leafCtx.fillStyle = leafGradient; leafCtx.fillRect(0, 0, 256, 256);
+for (let i = 0; i < 2400; i++) {
+  const x = randomFloor() * 256, y = randomFloor() * 256;
+  const light = randomFloor() > .52;
+  leafCtx.fillStyle = light ? "rgba(170,198,104,.12)" : "rgba(4,28,16,.16)";
+  leafCtx.beginPath(); leafCtx.ellipse(x, y, 1 + randomFloor() * 4, 1 + randomFloor() * 2, randomFloor() * 3, 0, Math.PI * 2); leafCtx.fill();
+}
+for (let i = 0; i < 28; i++) {
+  const x = randomFloor() * 256, y = randomFloor() * 256;
+  leafCtx.strokeStyle = "rgba(190,213,139,.13)"; leafCtx.lineWidth = 1;
+  leafCtx.beginPath(); leafCtx.moveTo(x, y); leafCtx.lineTo(x + (randomFloor() - .5) * 22, y + 14 + randomFloor() * 28); leafCtx.stroke();
+}
+const leafTexture = new THREE.CanvasTexture(leafCanvas);
+leafTexture.colorSpace = THREE.SRGBColorSpace;
+leafTexture.wrapS = leafTexture.wrapT = THREE.RepeatWrapping;
+leafTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a, 0x668d4b, 0x244a2b].map(c => new THREE.MeshStandardMaterial({ map: leafTexture, color: c, roughness: 0.88 }));
+const trunkGeo = new THREE.CylinderGeometry(0.19, 0.46, 5.5, 18, 5);
+const branchGeo = new THREE.CylinderGeometry(0.035, 0.11, 1.05, 9);
+// Higher-resolution, subtly irregular canopy surfaces catch highlights more naturally.
+const canopyGeo = new THREE.SphereGeometry(1.55, 32, 22);
 {
   const p = canopyGeo.attributes.position;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
     const wave = Math.sin(x * 4.1 + z * 2.7) * Math.cos(y * 3.7 - z * 3.2);
-    const radius = 1 + wave * 0.055 + Math.sin(y * 7 + x * 3) * 0.018;
+    const radius = 1 + wave * 0.075 + Math.sin(y * 7 + x * 3) * 0.026 + Math.sin(z * 11 + y * 4) * 0.012;
     p.setXYZ(i, x * radius, y * radius, z * radius);
   }
   p.needsUpdate = true;
