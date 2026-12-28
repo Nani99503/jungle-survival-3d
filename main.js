@@ -224,22 +224,36 @@ scene.add(ground);
 
 // Procedural bark grain keeps the tree detail self-contained and offline.
 const barkCanvas = document.createElement("canvas");
-barkCanvas.width = 128; barkCanvas.height = 256;
+barkCanvas.width = 512; barkCanvas.height = 1024;
 const barkCtx = barkCanvas.getContext("2d");
-barkCtx.fillStyle = "#493426"; barkCtx.fillRect(0, 0, 128, 256);
-// Fine grain, long fissures and lighter exposed ridges create layered bark detail.
-for (let i = 0; i < 95; i++) {
-  const px = (i * 37) % 128;
-  barkCtx.strokeStyle = i % 4 === 0 ? "rgba(190,139,91,.30)" : "rgba(12,8,5,.34)";
-  barkCtx.lineWidth = 1 + (i % 3);
-  barkCtx.beginPath(); barkCtx.moveTo(px, 0);
-  barkCtx.bezierCurveTo(px + 5, 70, px - 5, 165, px + ((i % 5) - 2) * 3, 256);
-  barkCtx.stroke();
+barkCtx.fillStyle = "#493426"; barkCtx.fillRect(0, 0, 512, 1024);
+// Layered, irregular bark grain: broad color variation, deep fissures and raised ridges.
+for (let i = 0; i < 420; i++) {
+  const px = randomFloor() * 512, py = randomFloor() * 1024;
+  const w = 5 + randomFloor() * 28, h = 24 + randomFloor() * 180;
+  barkCtx.fillStyle = i % 3 === 0 ? "rgba(164,111,69,.10)" : "rgba(8,7,5,.075)";
+  barkCtx.beginPath(); barkCtx.ellipse(px, py, w, h, (randomFloor() - .5) * .16, 0, Math.PI * 2); barkCtx.fill();
 }
-for (let i = 0; i < 1800; i++) {
-  const px = randomFloor() * 128, py = randomFloor() * 256;
-  barkCtx.fillStyle = i % 3 ? "rgba(8,7,5,.10)" : "rgba(210,160,105,.10)";
-  barkCtx.fillRect(px, py, 1, 2 + randomFloor() * 7);
+for (let i = 0; i < 185; i++) {
+  const px = randomFloor() * 512;
+  const bend = (randomFloor() - .5) * 34;
+  barkCtx.strokeStyle = i % 5 === 0 ? "rgba(205,157,105,.34)" : "rgba(12,8,5,.48)";
+  barkCtx.lineWidth = 1.2 + randomFloor() * 5.5;
+  barkCtx.beginPath(); barkCtx.moveTo(px, -20);
+  barkCtx.bezierCurveTo(px + bend, 260, px - bend * .7, 690, px + bend * .4, 1044);
+  barkCtx.stroke();
+  if (i % 3 === 0) {
+    barkCtx.strokeStyle = "rgba(226,178,121,.16)";
+    barkCtx.lineWidth = 1 + randomFloor() * 2;
+    barkCtx.beginPath(); barkCtx.moveTo(px + 5, 0);
+    barkCtx.bezierCurveTo(px + bend + 9, 260, px - bend * .7 + 7, 690, px + bend * .4 + 5, 1024);
+    barkCtx.stroke();
+  }
+}
+for (let i = 0; i < 14000; i++) {
+  const px = randomFloor() * 512, py = randomFloor() * 1024;
+  barkCtx.fillStyle = i % 3 ? "rgba(8,7,5,.13)" : "rgba(210,160,105,.13)";
+  barkCtx.fillRect(px, py, .7 + randomFloor() * 1.8, 2 + randomFloor() * 13);
 }
 const barkTexture = new THREE.CanvasTexture(barkCanvas);
 barkTexture.colorSpace = THREE.SRGBColorSpace;
@@ -267,11 +281,24 @@ for (let i = 0; i < 2400; i++) {
   leafCtx.fillStyle = light ? "rgba(170,198,104,.12)" : "rgba(4,28,16,.16)";
   leafCtx.beginPath(); leafCtx.ellipse(x, y, 1 + randomFloor() * 4, 1 + randomFloor() * 2, randomFloor() * 3, 0, Math.PI * 2); leafCtx.fill();
 }
-for (let i = 0; i < 28; i++) {
-  const x = randomFloor() * 256, y = randomFloor() * 256;
-  leafCtx.strokeStyle = "rgba(190,213,139,.13)"; leafCtx.lineWidth = 1;
-  leafCtx.beginPath(); leafCtx.moveTo(x, y); leafCtx.lineTo(x + (randomFloor() - .5) * 22, y + 14 + randomFloor() * 28); leafCtx.stroke();
+// A clear midrib and fine branching veins repeat along the leaf UV length.
+leafCtx.save();
+leafCtx.translate(128, 0);
+leafCtx.strokeStyle = "rgba(190,220,145,.42)";
+leafCtx.lineWidth = 2.2;
+leafCtx.beginPath(); leafCtx.moveTo(0, 10); leafCtx.quadraticCurveTo(-3, 128, 0, 246); leafCtx.stroke();
+for (let y = 28; y < 238; y += 17) {
+  const t = y / 256;
+  const halfWidth = Math.sin(Math.PI * t) * 92;
+  for (const side of [-1, 1]) {
+    leafCtx.strokeStyle = "rgba(190,220,145,.25)";
+    leafCtx.lineWidth = 1.15;
+    leafCtx.beginPath(); leafCtx.moveTo(0, y);
+    leafCtx.quadraticCurveTo(side * halfWidth * .52, y - 3, side * halfWidth, y - 13);
+    leafCtx.stroke();
+  }
 }
+leafCtx.restore();
 const leafTexture = new THREE.CanvasTexture(leafCanvas);
 leafTexture.colorSpace = THREE.SRGBColorSpace;
 leafTexture.wrapS = leafTexture.wrapT = THREE.RepeatWrapping;
