@@ -37,7 +37,34 @@ for (let i = 0; i < pos.count; i++) {
   pos.setY(i, h);
 }
 groundGeo.computeVertexNormals();
-const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x536b3c, roughness: 1 }));
+// Build a lightweight procedural forest-floor texture (no paid asset required).
+const floorCanvas = document.createElement("canvas");
+floorCanvas.width = 512; floorCanvas.height = 512;
+const floorCtx = floorCanvas.getContext("2d");
+floorCtx.fillStyle = "#4b5935";
+floorCtx.fillRect(0, 0, 512, 512);
+for (let i = 0; i < 5200; i++) {
+  const x = randomFloor() * 512, y = randomFloor() * 512;
+  const shade = Math.floor(38 + randomFloor() * 65);
+  floorCtx.fillStyle = `rgba(${shade},${shade + 12},${Math.max(20, shade - 18)},${0.12 + randomFloor() * 0.24})`;
+  floorCtx.beginPath();
+  floorCtx.ellipse(x, y, 1 + randomFloor() * 5, 1 + randomFloor() * 2.5, randomFloor() * 3, 0, Math.PI * 2);
+  floorCtx.fill();
+}
+for (let i = 0; i < 95; i++) {
+  const x = randomFloor() * 512, y = randomFloor() * 512;
+  floorCtx.fillStyle = "rgba(27, 48, 25, 0.22)";
+  floorCtx.beginPath(); floorCtx.ellipse(x, y, 5 + randomFloor() * 15, 3 + randomFloor() * 8, randomFloor() * 3, 0, Math.PI * 2); floorCtx.fill();
+}
+function randomFloor() { floorSeed = (floorSeed * 16807) % 2147483647; return (floorSeed - 1) / 2147483646; }
+let floorSeed = 9317;
+const floorTexture = new THREE.CanvasTexture(floorCanvas);
+floorTexture.colorSpace = THREE.SRGBColorSpace;
+floorTexture.wrapS = floorTexture.wrapT = THREE.RepeatWrapping;
+floorTexture.repeat.set(12, 12);
+floorTexture.anisotropy = Math.min(renderer.capabilities.getMaxAnisotropy(), 4);
+const groundMat = new THREE.MeshStandardMaterial({ map: floorTexture, color: 0xb0bd8a, roughness: 1 });
+const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.receiveShadow = true;
 scene.add(ground);
 
