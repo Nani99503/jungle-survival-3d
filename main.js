@@ -2074,6 +2074,16 @@ function animate(now = 0) {
     arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x,target,12,dt);
   });
   characterRoot.rotation.z = moveAmount > 0.08 && !airborne ? Math.sin(gait * 2) * 0.025 : 0;
+  // Subtle breathing and weight-shift keep the explorer alive while standing still.
+  const idleBreath = Math.sin(elapsed * 1.65) * 0.006;
+  characterRoot.scale.y = 1 + idleBreath;
+  characterRoot.position.y = Math.sin(elapsed * 1.65) * 0.012;
+  characterRoot.rotation.x = THREE.MathUtils.damp(
+    characterRoot.rotation.x,
+    moveAmount > 0.08 ? Math.sin(gait) * 0.018 : Math.sin(elapsed * 0.72) * 0.012,
+    4.5,
+    dt
+  );
   const cameraTarget = new THREE.Vector3(player.x, terrainY + 1.38 + jumpHeight * 0.72, player.z);
   const cameraDistance = 5.8;
   const cameraHeight = 2.55 + Math.sin(player.pitch) * 2.1;
