@@ -1347,6 +1347,80 @@ pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.55, poolZ);
 pool.scale.set(1.45, 0.95, 1);
 scene.add(pool);
 
+// Wet riverbanks: layered stones, moss cushions and broken foam at the water edge.
+const bankStoneGeo = new THREE.DodecahedronGeometry(1, 0);
+const bankStoneMat = new THREE.MeshStandardMaterial({ color: 0x777d70, roughness: 0.92 });
+const bankStones = new THREE.InstancedMesh(bankStoneGeo, bankStoneMat, 300);
+const bankMossGeo = new THREE.SphereGeometry(1, 7, 5);
+const bankMossMat = new THREE.MeshStandardMaterial({ color: 0x426b3c, roughness: 1 });
+const bankMoss = new THREE.InstancedMesh(bankMossGeo, bankMossMat, 180);
+const bankDummy = new THREE.Object3D();
+let bankStoneIndex = 0, bankMossIndex = 0;
+for (let i = 0; i < 150; i++) {
+  const t = 0.025 + random() * 0.95;
+  const point = streamCurve.getPoint(t);
+  const tangent = streamCurve.getTangent(t);
+  const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+  for (const sign of [-1, 1]) {
+    const offset = 5.0 + random() * 2.0;
+    const x = point.x + side.x * sign * offset + (random() - 0.5) * 0.7;
+    const z = point.z + side.z * sign * offset + (random() - 0.5) * 0.7;
+    const size = 0.22 + random() * 0.62;
+    bankDummy.position.set(x, terrainHeight(x, z) + size * 0.22, z);
+    bankDummy.rotation.set(random() * 0.5, random() * Math.PI, random() * 0.5);
+    bankDummy.scale.set(size * (0.9 + random() * 0.5), size * 0.55, size * (0.8 + random() * 0.5));
+    bankDummy.updateMatrix();
+    bankStones.setMatrixAt(bankStoneIndex++, bankDummy.matrix);
+    if (random() < 0.58 && bankMossIndex < 180) {
+      bankDummy.position.set(x, terrainHeight(x, z) + size * 0.48, z);
+      bankDummy.rotation.set(random() * 0.3, random() * Math.PI, random() * 0.3);
+      bankDummy.scale.set(size * 0.85, size * 0.18, size * 0.62);
+      bankDummy.updateMatrix();
+      bankMoss.setMatrixAt(bankMossIndex++, bankDummy.matrix);
+    }
+  }
+}
+bankStones.count = bankStoneIndex;
+bankMoss.count = bankMossIndex;
+bankStones.castShadow = true;
+scene.add(bankStones, bankMoss);
+
+// Broken edge foam and tiny splash beads gather where the current meets stones.
+const foamGeo = new THREE.SphereGeometry(1, 6, 4);
+const foamMat = new THREE.MeshBasicMaterial({ color: 0xd9eee3, transparent: true, opacity: 0.48 });
+const bankFoam = new THREE.InstancedMesh(foamGeo, foamMat, 220);
+let foamIndex = 0;
+for (let i = 0; i < 110; i++) {
+  const t = 0.03 + random() * 0.94;
+  const point = streamCurve.getPoint(t);
+  const tangent = streamCurve.getTangent(t);
+  const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+  for (const sign of [-1, 1]) {
+    const offset = 4.45 + random() * 0.55;
+    const x = point.x + side.x * sign * offset;
+    const z = point.z + side.z * sign * offset;
+    const size = 0.08 + random() * 0.19;
+    bankDummy.position.set(x, terrainHeight(x, z) + 0.51, z);
+    bankDummy.rotation.set(0, random() * Math.PI, random() * 0.12);
+    bankDummy.scale.set(size * 1.8, 0.035, size * 0.65);
+    bankDummy.updateMatrix();
+    bankFoam.setMatrixAt(foamIndex++, bankDummy.matrix);
+  }
+}
+bankFoam.count = foamIndex;
+scene.add(bankFoam);
+
+// Small fallen leaves drift down the stream, following its bends.
+const floatingLeafGeo = new THREE.CircleGeometry(0.13, 6);
+const floatingLeafMat = new THREE.MeshBasicMaterial({ color: 0x8c9b48, side: THREE.DoubleSide });
+const floatingLeaves = new THREE.InstancedMesh(floatingLeafGeo, floatingLeafMat, 18);
+const floatingLeafData = [];
+for (let i = 0; i < 18; i++) {
+  floatingLeafData.push({ t: random(), side: (random() - 0.5) * 5.2, phase: random() * Math.PI * 2, size: 0.55 + random() * 0.75 });
+}
+floatingLeaves.count = 18;
+scene.add(floatingLeaves);
+
 // Wind gently moves whole tree silhouettes. The motion is intentionally restrained
 // so the forest remains comfortable to view and inexpensive on mobile GPUs.
 trees.children.forEach((tree, index) => {
@@ -1491,6 +1565,23 @@ function animate(now = 0) {
   }
   // Water shader and drifting ripple rings animate together along the stream.
   waterUniforms.uTime.value = elapsed;
+  for (let i = 0; i < floatingLeafData.length; i++) {
+    const leaf = floatingLeafData[i];
+    const t = (leaf.t + elapsed * 0.009) % 1;
+    const point = streamCurve.getPoint(t);
+    const tangent = streamCurve.getTangent(t);
+    const side = new THREE.Vector3(-tangent.z, 0, tangent.x).normalize();
+    bankDummy.position.set(
+      point.x + side.x * leaf.side,
+      terrainHeight(point.x, point.z) + 0.59 + Math.sin(elapsed * 1.4 + leaf.phase) * 0.035,
+      point.z + side.z * leaf.side
+    );
+    bankDummy.rotation.set(-Math.PI / 2, 0, elapsed * 0.18 + leaf.phase);
+    bankDummy.scale.setScalar(leaf.size);
+    bankDummy.updateMatrix();
+    floatingLeaves.setMatrixAt(i, bankDummy.matrix);
+  }
+  floatingLeaves.instanceMatrix.needsUpdate = true;
   if (grassMaterial.userData.windShader) grassMaterial.userData.windShader.uniforms.uGrassTime.value = elapsed;
   if (canopyLeafMat.userData.windShader) canopyLeafMat.userData.windShader.uniforms.uLeafWindTime.value = elapsed;
   for (const ring of ripples) {
