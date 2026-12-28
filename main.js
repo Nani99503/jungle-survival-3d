@@ -1515,52 +1515,107 @@ const playerVisual = new THREE.Group();
 playerVisual.name = "SurvivalPlayer";
 const characterRoot = new THREE.Group();
 playerVisual.add(characterRoot);
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xb9825d, roughness: 0.82 });
-const shirtMat = new THREE.MeshStandardMaterial({ color: 0x536747, roughness: 0.96 });
-const shirtDarkMat = new THREE.MeshStandardMaterial({ color: 0x354a35, roughness: 0.98 });
-const trouserMat = new THREE.MeshStandardMaterial({ color: 0x393f32, roughness: 0.96 });
-const bootMat = new THREE.MeshStandardMaterial({ color: 0x211f19, roughness: 0.92 });
-const hairMat = new THREE.MeshStandardMaterial({ color: 0x211b16, roughness: 0.9 });
-const packMat = new THREE.MeshStandardMaterial({ color: 0x4a5031, roughness: 0.98 });
-const detailMat = new THREE.MeshStandardMaterial({ color: 0x9b895e, roughness: 0.8 });
-function characterPart(parent, geometry, material, position, scale) {
-  const mesh = new THREE.Mesh(geometry, material);
-  mesh.position.set(position[0], position[1], position[2]);
-  if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
-  mesh.castShadow = true;
-  mesh.receiveShadow = true;
-  parent.add(mesh);
-  return mesh;
+
+// Detailed smooth survival explorer model: layered clothing, facial features,
+// articulated limbs, backpack equipment and refined materials.
+const skinMat = new THREE.MeshStandardMaterial({color:0xb9825d,roughness:0.78});
+const skinLightMat = new THREE.MeshStandardMaterial({color:0xc99570,roughness:0.82});
+const shirtMat = new THREE.MeshStandardMaterial({color:0x536747,roughness:0.91});
+const shirtDarkMat = new THREE.MeshStandardMaterial({color:0x354a35,roughness:0.95});
+const trouserMat = new THREE.MeshStandardMaterial({color:0x393f32,roughness:0.94});
+const trouserLightMat = new THREE.MeshStandardMaterial({color:0x515744,roughness:0.94});
+const bootMat = new THREE.MeshStandardMaterial({color:0x211f19,roughness:0.88});
+const bootTrimMat = new THREE.MeshStandardMaterial({color:0x756345,roughness:0.82});
+const hairMat = new THREE.MeshStandardMaterial({color:0x211b16,roughness:0.92});
+const packMat = new THREE.MeshStandardMaterial({color:0x4a5031,roughness:0.96});
+const packDarkMat = new THREE.MeshStandardMaterial({color:0x293729,roughness:0.96});
+const detailMat = new THREE.MeshStandardMaterial({color:0x9b895e,roughness:0.76,metalness:0.12});
+const eyeMat = new THREE.MeshStandardMaterial({color:0x171a16,roughness:0.42});
+const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xded9c8,roughness:0.6});
+const seamMat = new THREE.MeshStandardMaterial({color:0x263529,roughness:0.95});
+function characterPart(parent,geometry,material,position,scale){
+  const mesh=new THREE.Mesh(geometry,material);
+  mesh.position.set(position[0],position[1],position[2]);
+  if(scale) mesh.scale.set(scale[0],scale[1],scale[2]);
+  mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
-const torso = characterPart(characterRoot, new THREE.CapsuleGeometry(0.245, 0.48, 5, 10), shirtMat, [0,1.19,0], [1,1,0.72]);
-characterPart(characterRoot, new THREE.SphereGeometry(0.255, 16, 12), skinMat, [0,1.61,-0.015], [0.82,1.03,0.83]);
-characterPart(characterRoot, new THREE.SphereGeometry(0.265, 16, 10), hairMat, [0,1.77,0.005], [0.86,0.48,0.88]);
-characterPart(characterRoot, new THREE.BoxGeometry(0.12,0.045,0.035), hairMat, [0,1.58,-0.218]);
-characterPart(characterRoot, new THREE.CapsuleGeometry(0.075,0.12,4,8), skinMat, [0,1.39,0]);
-characterPart(characterRoot, new THREE.BoxGeometry(0.38,0.18,0.25), packMat, [0,1.28,0.235]);
-characterPart(characterRoot, new THREE.BoxGeometry(0.29,0.2,0.12), packMat, [0,1.12,0.245]);
-characterPart(characterRoot, new THREE.BoxGeometry(0.12,0.035,0.02), detailMat, [0,1.24,0.31]);
-const armPivots = [];
-for (const side of [-1,1]) {
-  const arm = new THREE.Group();
-  arm.position.set(side*0.27,1.39,0);
-  characterRoot.add(arm);
-  characterPart(arm, new THREE.CapsuleGeometry(0.085,0.38,4,8), shirtMat, [0,-0.23,0], [1,1,1]);
-  characterPart(arm, new THREE.CapsuleGeometry(0.068,0.19,4,8), skinMat, [0,-0.51,-0.005]);
-  characterPart(arm, new THREE.SphereGeometry(0.075,10,8), skinMat, [0,-0.64,-0.012]);
+function characterCapsule(parent,material,position,radius,length,scale=[1,1,1]){
+  return characterPart(parent,new THREE.CapsuleGeometry(radius,length,8,16),material,position,scale);
+}
+function characterSphere(parent,material,position,scale){
+  return characterPart(parent,new THREE.SphereGeometry(1,24,18),material,position,scale);
+}
+
+// Torso and layered field clothing.
+characterCapsule(characterRoot,shirtMat,[0,1.19,0],0.245,0.48,[1,1.04,0.78]);
+characterSphere(characterRoot,shirtDarkMat,[0,1.015,0],[0.245,0.12,0.19]);
+characterSphere(characterRoot,shirtMat,[0,1.42,-0.005],[0.245,0.12,0.19]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.16,0.16,0.055),shirtDarkMat,[0,1.43,-0.183]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.035,0.22,0.018),detailMat,[0,1.22,-0.194]);
+for(let side of [-1,1]){
+  characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.045,0.018),detailMat,[side*0.055,1.31,-0.205]);
+  characterPart(characterRoot,new THREE.BoxGeometry(0.105,0.15,0.035),shirtDarkMat,[side*0.205,1.12,-0.015]);
+  characterPart(characterRoot,new THREE.BoxGeometry(0.07,0.07,0.025),detailMat,[side*0.205,1.12,-0.037]);
+}
+// Neck and natural-shaped head.
+characterCapsule(characterRoot,skinMat,[0,1.49,-0.005],0.085,0.12,[0.9,1,0.9]);
+characterSphere(characterRoot,skinMat,[0,1.665,-0.025],[0.205,0.255,0.185]);
+characterSphere(characterRoot,skinLightMat,[0,1.615,-0.176],[0.145,0.105,0.045]);
+// Hair cap and separate swept locks create a less toy-like silhouette.
+characterSphere(characterRoot,hairMat,[0,1.835,-0.012],[0.213,0.135,0.194]);
+characterSphere(characterRoot,hairMat,[-0.145,1.78,-0.045],[0.075,0.115,0.105]);
+characterSphere(characterRoot,hairMat,[0.14,1.79,-0.035],[0.075,0.105,0.105]);
+characterSphere(characterRoot,hairMat,[0,1.89,0.055],[0.16,0.075,0.15]);
+// Ears, eyes, brows, nose and mouth face the character's forward (-Z) direction.
+for(const side of [-1,1]){
+  characterSphere(characterRoot,skinMat,[side*0.202,1.66,-0.005],[0.045,0.065,0.045]);
+  characterSphere(characterRoot,eyeWhiteMat,[side*0.079,1.687,-0.193],[0.043,0.027,0.018]);
+  characterSphere(characterRoot,eyeMat,[side*0.079,1.687,-0.209],[0.019,0.022,0.012]);
+  characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.018,0.022),hairMat,[side*0.079,1.729,-0.192]);
+}
+characterSphere(characterRoot,skinLightMat,[0,1.645,-0.219],[0.035,0.048,0.04]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.012,0.012),hairMat,[0,1.565,-0.203]);
+// Backpack, padded straps, pockets and buckles.
+characterPart(characterRoot,new THREE.BoxGeometry(0.36,0.47,0.19),packMat,[0,1.29,0.205]);
+characterSphere(characterRoot,packDarkMat,[0,1.48,0.205],[0.19,0.16,0.105]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.29,0.18,0.12),packDarkMat,[0,1.08,0.22]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.24,0.12,0.045),packMat,[0,1.25,0.31]);
+for(const side of [-1,1]){
+  const strap=characterPart(characterRoot,new THREE.BoxGeometry(0.055,0.43,0.035),packDarkMat,[side*0.185,1.28,-0.105]);
+  strap.rotation.z=side*-0.12;
+  characterPart(characterRoot,new THREE.BoxGeometry(0.065,0.045,0.025),detailMat,[side*0.185,1.18,-0.13]);
+}
+characterPart(characterRoot,new THREE.BoxGeometry(0.13,0.035,0.025),detailMat,[0,1.28,0.345]);
+
+const armPivots=[];
+for(const side of [-1,1]){
+  const arm=new THREE.Group();
+  arm.position.set(side*0.265,1.385,-0.005); characterRoot.add(arm);
+  characterCapsule(arm,shirtMat,[0,-0.205,0],0.09,0.31,[1,1,0.98]);
+  characterSphere(arm,shirtDarkMat,[0,-0.36,0],[0.092,0.065,0.09]);
+  const forearm=new THREE.Group(); forearm.position.set(0,-0.37,0); arm.add(forearm);
+  characterCapsule(forearm,skinMat,[0,-0.12,-0.005],0.067,0.18,[1,1,0.92]);
+  characterSphere(forearm,skinLightMat,[0,-0.245,-0.012],[0.072,0.07,0.065]);
+  for(let finger=0;finger<4;finger++){
+    characterCapsule(forearm,skinMat,[-0.045+finger*0.03,-0.29,-0.026],0.012,0.045);
+  }
   armPivots.push(arm);
-  const leg = new THREE.Group();
-  leg.position.set(side*0.13,0.83,0);
-  characterRoot.add(leg);
-  characterPart(leg, new THREE.CapsuleGeometry(0.115,0.48,5,9), trouserMat, [0,-0.29,0]);
-  characterPart(leg, new THREE.CapsuleGeometry(0.09,0.16,4,8), bootMat, [0,-0.61,-0.055], [1,0.72,1.35]);
-  characterPart(leg, new THREE.BoxGeometry(0.17,0.09,0.27), bootMat, [0,-0.69,-0.12]);
-  leg.userData.side = side;
-  if (!playerVisual.userData.legs) playerVisual.userData.legs = [];
+  const leg=new THREE.Group(); leg.position.set(side*0.13,0.86,0); characterRoot.add(leg);
+  characterCapsule(leg,trouserMat,[0,-0.22,0],0.12,0.34,[1,1.02,0.98]);
+  characterSphere(leg,trouserLightMat,[0,-0.43,-0.006],[0.105,0.12,0.105]);
+  characterCapsule(leg,trouserMat,[0,-0.55,0],0.09,0.25,[1,1,1.02]);
+  characterPart(leg,new THREE.BoxGeometry(0.19,0.045,0.19),seamMat,[0,-0.68,-0.015]);
+  characterPart(leg,new THREE.BoxGeometry(0.18,0.16,0.29),bootMat,[0,-0.755,-0.055]);
+  characterPart(leg,new THREE.BoxGeometry(0.185,0.045,0.30),bootTrimMat,[0,-0.842,-0.065]);
+  for(let lace=0;lace<3;lace++){
+    characterPart(leg,new THREE.BoxGeometry(0.09,0.012,0.012),detailMat,[0,-0.70-lace*0.025,-0.205]);
+  }
+  leg.userData.side=side;
+  if(!playerVisual.userData.legs) playerVisual.userData.legs=[];
   playerVisual.userData.legs.push(leg);
 }
-characterPart(characterRoot, new THREE.BoxGeometry(0.43,0.07,0.3), shirtDarkMat, [0,0.91,0]);
-characterPart(characterRoot, new THREE.BoxGeometry(0.07,0.12,0.06), detailMat, [0.2,1.25,-0.02]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.43,0.075,0.30),shirtDarkMat,[0,0.91,0]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.18,0.055,0.12),detailMat,[0,0.91,-0.02]);
 // A compact, purely visual survival flashlight sits in the character's right hand.
 const flashlight = new THREE.Group();
 flashlight.position.set(0.015,-0.64,-0.02);
