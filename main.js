@@ -1508,6 +1508,60 @@ trees.children.forEach((tree, index) => {
   tree.userData.windAmount = 0.012 + (index % 5) * 0.0022;
 });
 
+// Visible articulated survival character. Built from reusable Three.js primitives
+// so the player is available offline and does not depend on a remote model download.
+const playerVisual = new THREE.Group();
+playerVisual.name = "SurvivalPlayer";
+const characterRoot = new THREE.Group();
+playerVisual.add(characterRoot);
+const skinMat = new THREE.MeshStandardMaterial({ color: 0xb9825d, roughness: 0.82 });
+const shirtMat = new THREE.MeshStandardMaterial({ color: 0x536747, roughness: 0.96 });
+const shirtDarkMat = new THREE.MeshStandardMaterial({ color: 0x354a35, roughness: 0.98 });
+const trouserMat = new THREE.MeshStandardMaterial({ color: 0x393f32, roughness: 0.96 });
+const bootMat = new THREE.MeshStandardMaterial({ color: 0x211f19, roughness: 0.92 });
+const hairMat = new THREE.MeshStandardMaterial({ color: 0x211b16, roughness: 0.9 });
+const packMat = new THREE.MeshStandardMaterial({ color: 0x4a5031, roughness: 0.98 });
+const detailMat = new THREE.MeshStandardMaterial({ color: 0x9b895e, roughness: 0.8 });
+function characterPart(parent, geometry, material, position, scale) {
+  const mesh = new THREE.Mesh(geometry, material);
+  mesh.position.set(position[0], position[1], position[2]);
+  if (scale) mesh.scale.set(scale[0], scale[1], scale[2]);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  parent.add(mesh);
+  return mesh;
+}
+const torso = characterPart(characterRoot, new THREE.CapsuleGeometry(0.245, 0.48, 5, 10), shirtMat, [0,1.19,0], [1,1,0.72]);
+characterPart(characterRoot, new THREE.SphereGeometry(0.255, 16, 12), skinMat, [0,1.61,-0.015], [0.82,1.03,0.83]);
+characterPart(characterRoot, new THREE.SphereGeometry(0.265, 16, 10), hairMat, [0,1.77,0.005], [0.86,0.48,0.88]);
+characterPart(characterRoot, new THREE.BoxGeometry(0.12,0.045,0.035), hairMat, [0,1.58,-0.218]);
+characterPart(characterRoot, new THREE.CapsuleGeometry(0.075,0.12,4,8), skinMat, [0,1.39,0]);
+characterPart(characterRoot, new THREE.BoxGeometry(0.38,0.18,0.25), packMat, [0,1.28,0.235]);
+characterPart(characterRoot, new THREE.BoxGeometry(0.29,0.2,0.12), packMat, [0,1.12,0.245]);
+characterPart(characterRoot, new THREE.BoxGeometry(0.12,0.035,0.02), detailMat, [0,1.24,0.31]);
+const armPivots = [];
+for (const side of [-1,1]) {
+  const arm = new THREE.Group();
+  arm.position.set(side*0.27,1.39,0);
+  characterRoot.add(arm);
+  characterPart(arm, new THREE.CapsuleGeometry(0.085,0.38,4,8), shirtMat, [0,-0.23,0], [1,1,1]);
+  characterPart(arm, new THREE.CapsuleGeometry(0.068,0.19,4,8), skinMat, [0,-0.51,-0.005]);
+  characterPart(arm, new THREE.SphereGeometry(0.075,10,8), skinMat, [0,-0.64,-0.012]);
+  armPivots.push(arm);
+  const leg = new THREE.Group();
+  leg.position.set(side*0.13,0.83,0);
+  characterRoot.add(leg);
+  characterPart(leg, new THREE.CapsuleGeometry(0.115,0.48,5,9), trouserMat, [0,-0.29,0]);
+  characterPart(leg, new THREE.CapsuleGeometry(0.09,0.16,4,8), bootMat, [0,-0.61,-0.055], [1,0.72,1.35]);
+  characterPart(leg, new THREE.BoxGeometry(0.17,0.09,0.27), bootMat, [0,-0.69,-0.12]);
+  leg.userData.side = side;
+  if (!playerVisual.userData.legs) playerVisual.userData.legs = [];
+  playerVisual.userData.legs.push(leg);
+}
+characterPart(characterRoot, new THREE.BoxGeometry(0.43,0.07,0.3), shirtDarkMat, [0,0.91,0]);
+characterPart(characterRoot, new THREE.BoxGeometry(0.07,0.12,0.06), detailMat, [0.2,1.25,-0.02]);
+scene.add(playerVisual);
+
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
 const keys = {};
 addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;});
@@ -1700,8 +1754,33 @@ function animate(now = 0) {
   jumpVelocity-=16*dt;
   jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
   if(jumpHeight===0) jumpVelocity=0;
-  camera.position.set(player.x,terrainY+1.7+jumpHeight,player.z);
-  camera.rotation.order="YXZ";camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+  // Keep the visible avatar grounded to the same movement and jump physics as the HUD controls.
+  playerVisual.position.set(player.x, terrainY + jumpHeight, player.z);
+  playerVisual.rotation.y = player.yaw;
+  const moveAmount = Math.min(1, length);
+  const gaitSpeed = running ? 12.5 : 8.2;
+  const gait = elapsed * gaitSpeed;
+  const airborne = jumpHeight > 0.12;
+  const stride = moveAmount > 0.08 && !airborne ? Math.sin(gait) * (running ? 0.72 : 0.48) : 0;
+  playerVisual.userData.legs.forEach((leg, index) => {
+    const phase = index === 0 ? 0 : Math.PI;
+    leg.rotation.x = airborne ? -0.42 + index * 0.12 : stride * Math.cos(phase);
+  });
+  armPivots.forEach((arm, index) => {
+    const phase = index === 0 ? Math.PI : 0;
+    arm.rotation.x = airborne ? (index === 0 ? -0.42 : -0.62) : (moveAmount > 0.08 ? stride * Math.cos(phase) * 0.82 : Math.sin(elapsed * 1.4 + index) * 0.025);
+  });
+  characterRoot.rotation.z = moveAmount > 0.08 && !airborne ? Math.sin(gait * 2) * 0.025 : 0;
+  const cameraTarget = new THREE.Vector3(player.x, terrainY + 1.38 + jumpHeight * 0.72, player.z);
+  const cameraDistance = 5.8;
+  const cameraHeight = 2.55 + Math.sin(player.pitch) * 2.1;
+  const cameraDesired = new THREE.Vector3(
+    player.x + Math.sin(player.yaw) * cameraDistance,
+    terrainY + cameraHeight + jumpHeight * 0.72,
+    player.z + Math.cos(player.yaw) * cameraDistance
+  );
+  camera.position.lerp(cameraDesired, 1 - Math.exp(-7.5 * dt));
+  camera.lookAt(cameraTarget);
   skyUniforms.uTime.value = elapsed;
   skyDome.position.copy(camera.position);
   renderer.render(scene,camera);
