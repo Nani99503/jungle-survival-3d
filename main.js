@@ -418,15 +418,21 @@ for (let i = 0; i < 190; i++) {
   const z = Math.sin(angle) * radius;
   if (Math.abs(x) < 5 && z < 7 && z > -18) continue;
 
+  // Three rainforest growth forms break up the repeated tree silhouettes.
+  // 0 = giant buttress, 1 = dense broadleaf, 2 = tall emergent.
+  const species = i % 3;
   const scale = 0.62 + random() * 0.72;
   const tree = new THREE.Group();
   tree.position.set(x, terrainHeight(x, z), z);
   tree.rotation.y = random() * Math.PI * 2;
   tree.updateMatrixWorld(true);
 
-  const trunkHeight = (5.1 + random() * 2.0) * scale;
+  const heightFactor = species === 2 ? 1.38 : (species === 1 ? 0.91 : 1.04);
+  const trunkHeight = (5.1 + random() * 2.0) * scale * heightFactor;
+  const topRadius = (species === 2 ? 0.19 : (species === 0 ? 0.17 : 0.14)) * scale;
+  const baseRadius = (species === 0 ? 0.52 : (species === 2 ? 0.40 : 0.34)) * scale;
   const trunk = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.16 * scale, 0.42 * scale, trunkHeight, 16, 7),
+    new THREE.CylinderGeometry(topRadius, baseRadius, trunkHeight, 16, 7),
     trunkMat
   );
   trunk.position.y = trunkHeight * 0.5;
@@ -435,10 +441,10 @@ for (let i = 0; i < 190; i++) {
   tree.add(trunk);
 
   // Buttress roots spread unevenly over the forest floor.
-  const rootCount = 5 + Math.floor(random() * 3);
+  const rootCount = (species === 0 ? 8 : (species === 2 ? 6 : 5)) + Math.floor(random() * 3);
   for (let r = 0; r < rootCount; r++) {
     const a = (r / rootCount) * Math.PI * 2 + (random() - 0.5) * 0.55;
-    const reach = (0.75 + random() * 1.0) * scale;
+    const reach = (0.75 + random() * 1.0) * scale * (species === 0 ? 1.32 : 1.0);
     const rootStart = new THREE.Vector3(Math.cos(a) * 0.12 * scale, 0.48 * scale, Math.sin(a) * 0.12 * scale);
     const rootMid = new THREE.Vector3(Math.cos(a) * reach * 0.58, 0.19 * scale, Math.sin(a) * reach * 0.58);
     const rootEnd = new THREE.Vector3(Math.cos(a) * reach, 0.025 * scale, Math.sin(a) * reach);
@@ -476,14 +482,14 @@ for (let i = 0; i < 190; i++) {
   }
 
   // A non-symmetrical crown: primary limbs split into smaller, angled branches.
-  const limbCount = 10 + Math.floor(random() * 5);
+  const limbCount = (species === 1 ? 14 : (species === 2 ? 9 : 10)) + Math.floor(random() * 4);
   for (let b = 0; b < limbCount; b++) {
     const a = (b / limbCount) * Math.PI * 2 + (random() - 0.5) * 0.8;
-    const startY = (3.25 + random() * 2.1) * scale;
+    const startY = (species === 2 ? 4.2 + random() * 2.0 : 3.25 + random() * 2.1) * scale;
     const start = new THREE.Vector3(
       Math.cos(a) * 0.13 * scale, startY, Math.sin(a) * 0.13 * scale
     );
-    const reach = (1.25 + random() * 1.55) * scale;
+    const reach = (1.25 + random() * 1.55) * scale * (species === 1 ? 0.92 : (species === 0 ? 1.18 : 1.12));
     const rise = (0.45 + random() * 1.65) * scale;
     const end = new THREE.Vector3(
       Math.cos(a) * reach, startY + rise, Math.sin(a) * reach
@@ -504,7 +510,7 @@ for (let i = 0; i < 190; i++) {
     }
 
     // Two or three secondary twigs split off at different points on each limb.
-    const twigCount = 4 + Math.floor(random() * 2);
+    const twigCount = (species === 1 ? 5 : (species === 2 ? 3 : 4)) + Math.floor(random() * 2);
     for (let t = 0; t < twigCount; t++) {
       const along = 0.42 + random() * 0.58;
       const base = start.clone().lerp(end, along);
@@ -518,7 +524,7 @@ for (let i = 0; i < 190; i++) {
       addBranch(tree, base, twigEnd, 0.045 + random() * 0.025, scale);
 
       // Leaves grow in small overlapping sprays along the twig, not as a ball.
-      const leafCount = 25 + Math.floor(random() * 13);
+      const leafCount = (species === 1 ? 29 : 22) + Math.floor(random() * 12);
       for (let l = 0; l < leafCount; l++) {
         const alongTwig = 0.12 + random() * 0.98;
         const leafBase = base.clone().lerp(twigEnd, alongTwig);
@@ -538,7 +544,7 @@ for (let i = 0; i < 190; i++) {
 
   // Hanging rainforest vines: curved stems with alternating leaf clusters.
   // They are children of each tree, so the whole vine sways with its host tree.
-  const vineCount = (i % 3 === 0) ? 2 : (i % 4 === 0 ? 1 : 0);
+  const vineCount = species === 1 ? (i % 4 === 0 ? 1 : 0) : ((i % 3 === 0) ? 2 : (i % 4 === 0 ? 1 : 0));
   for (let v = 0; v < vineCount; v++) {
     const vineAngle = random() * Math.PI * 2;
     const vineReach = (1.55 + random() * 1.35) * scale;
