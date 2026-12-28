@@ -503,6 +503,7 @@ function drawMiniMap() {
 }
 
 const clock=new THREE.Clock();
+let lastMapDraw = -1;
 function animate(){
   requestAnimationFrame(animate);
   const elapsed = clock.elapsedTime;
@@ -534,7 +535,7 @@ function animate(){
   camera.position.set(player.x,terrainY+1.7+jumpHeight,player.z);
   camera.rotation.order="YXZ";camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
   renderer.render(scene,camera);
-  drawMiniMap();
+  if (elapsed - lastMapDraw > 0.16) { drawMiniMap(); lastMapDraw = elapsed; }
 }
 animate();
 setTimeout(()=>loading?.remove(),1600);
