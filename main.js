@@ -153,6 +153,35 @@ const dustMaterial = new THREE.ShaderMaterial({
 const forestDust = new THREE.Points(dustGeometry, dustMaterial);
 scene.add(forestDust);
 
+// Layered ground mist sprites drift slowly through clearings. A soft radial
+// texture avoids hard billboard edges and complements the scene's distance fog.
+const mistCanvas = document.createElement("canvas");
+mistCanvas.width = 128; mistCanvas.height = 128;
+const mistCtx = mistCanvas.getContext("2d");
+const mistGradient = mistCtx.createRadialGradient(64, 64, 4, 64, 64, 62);
+mistGradient.addColorStop(0, "rgba(205,224,194,0.42)");
+mistGradient.addColorStop(0.42, "rgba(180,207,184,0.20)");
+mistGradient.addColorStop(1, "rgba(160,190,170,0)");
+mistCtx.fillStyle = mistGradient;
+mistCtx.fillRect(0, 0, 128, 128);
+const mistTexture = new THREE.CanvasTexture(mistCanvas);
+const mistMaterial = new THREE.SpriteMaterial({
+  map: mistTexture, color: 0xc9dbc6, transparent: true,
+  opacity: 0.22, depthWrite: false, blending: THREE.NormalBlending
+});
+const mistLayers = [];
+for (let i = 0; i < 9; i++) {
+  const mist = new THREE.Sprite(mistMaterial.clone());
+  const angle = i * 2.399963;
+  const radius = 13 + (i % 4) * 7;
+  mist.position.set(Math.cos(angle) * radius, 1.1 + (i % 3) * 0.38, Math.sin(angle) * radius - 17);
+  mist.scale.set(13 + (i % 3) * 3, 4.2 + (i % 2) * 1.1, 1);
+  mist.userData.phase = i * 1.71;
+  mist.userData.baseX = mist.position.x;
+  mistLayers.push(mist);
+  scene.add(mist);
+}
+
 const groundGeo = new THREE.PlaneGeometry(260, 260, 100, 100);
 groundGeo.rotateX(-Math.PI / 2);
 const pos = groundGeo.attributes.position;
@@ -936,6 +965,11 @@ function animate(){
   const elapsed = clock.elapsedTime;
   shaftUniforms.uTime.value = elapsed;
   dustMaterial.uniforms.uTime.value = elapsed;
+  for (const mist of mistLayers) {
+    mist.position.x = mist.userData.baseX + Math.sin(elapsed * 0.075 + mist.userData.phase) * 1.8;
+    mist.position.z += Math.sin(elapsed * 0.045 + mist.userData.phase) * 0.0015;
+    mist.material.opacity = 0.16 + (0.04 * (0.5 + 0.5 * Math.sin(elapsed * 0.22 + mist.userData.phase)));
+  }
   const dt=Math.min(clock.getDelta(),0.04);
   // Soft canopy sway simulates a light breeze without moving tree bases.
   for (const tree of trees.children) {
