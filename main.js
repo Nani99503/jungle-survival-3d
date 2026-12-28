@@ -84,9 +84,26 @@ const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.receiveShadow = true;
 scene.add(ground);
 
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x493628, roughness: 1 });
-const leafMats = [0x397044, 0x4b8047, 0x5c9250, 0x2d6037].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
-const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 9);
+// Procedural bark grain keeps the tree detail self-contained and offline.
+const barkCanvas = document.createElement("canvas");
+barkCanvas.width = 128; barkCanvas.height = 256;
+const barkCtx = barkCanvas.getContext("2d");
+barkCtx.fillStyle = "#493426"; barkCtx.fillRect(0, 0, 128, 256);
+for (let i = 0; i < 95; i++) {
+  const px = (i * 37) % 128;
+  barkCtx.strokeStyle = i % 4 === 0 ? "rgba(176,125,76,.22)" : "rgba(15,10,7,.2)";
+  barkCtx.lineWidth = 1 + (i % 3);
+  barkCtx.beginPath(); barkCtx.moveTo(px, 0);
+  barkCtx.lineTo(px + ((i % 5) - 2) * 3, 256); barkCtx.stroke();
+}
+const barkTexture = new THREE.CanvasTexture(barkCanvas);
+barkTexture.colorSpace = THREE.SRGBColorSpace;
+barkTexture.wrapS = barkTexture.wrapT = THREE.RepeatWrapping;
+barkTexture.repeat.set(1.5, 1);
+const trunkMat = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0xc1a184, roughness: 1 });
+const leafMats = [0x315f36, 0x3d7040, 0x4b8047, 0x285632, 0x58834a].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.96 }));
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 10);
+const branchGeo = new THREE.CylinderGeometry(0.075, 0.15, 1.65, 7);
 const canopyGeo = new THREE.SphereGeometry(1.55, 12, 9);
 const trees = new THREE.Group();
 scene.add(trees);
@@ -102,7 +119,18 @@ for(let i=0;i<155;i++){
   const scale = 0.62 + random() * 0.72;
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-  trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; tree.add(trunk);
+  trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
+  // Three light branches add a more natural silhouette at low mobile cost.
+  for (let b = 0; b < 3; b++) {
+    const branch = new THREE.Mesh(branchGeo, trunkMat);
+    const branchAngle = b * (Math.PI * 2 / 3) + random() * 0.35;
+    branch.position.set(Math.cos(branchAngle) * 0.48 * scale, (3.45 + b * 0.34) * scale, Math.sin(branchAngle) * 0.48 * scale);
+    branch.rotation.z = Math.cos(branchAngle) * 0.9;
+    branch.rotation.x = Math.sin(branchAngle) * 0.9;
+    branch.scale.setScalar(scale);
+    branch.castShadow = true;
+    tree.add(branch);
+  }
   // Layered canopy clusters create a fuller tree silhouette than one angular crown.
   const canopy = new THREE.Group();
   const canopyParts = [
