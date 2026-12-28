@@ -41,6 +41,7 @@ groundGeo.computeVertexNormals();
 const floorCanvas = document.createElement("canvas");
 floorCanvas.width = 512; floorCanvas.height = 512;
 const floorCtx = floorCanvas.getContext("2d");
+let floorSeed = 9317;
 floorCtx.fillStyle = "#4b5935";
 floorCtx.fillRect(0, 0, 512, 512);
 for (let i = 0; i < 5200; i++) {
@@ -57,7 +58,6 @@ for (let i = 0; i < 95; i++) {
   floorCtx.beginPath(); floorCtx.ellipse(x, y, 5 + randomFloor() * 15, 3 + randomFloor() * 8, randomFloor() * 3, 0, Math.PI * 2); floorCtx.fill();
 }
 function randomFloor() { floorSeed = (floorSeed * 16807) % 2147483647; return (floorSeed - 1) / 2147483646; }
-let floorSeed = 9317;
 const floorTexture = new THREE.CanvasTexture(floorCanvas);
 floorTexture.colorSpace = THREE.SRGBColorSpace;
 floorTexture.wrapS = floorTexture.wrapT = THREE.RepeatWrapping;
