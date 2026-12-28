@@ -111,3 +111,8 @@
 #actionButton,#gearButton{font-size:8px;letter-spacing:.5px}
 #gearButton.active{background:#a4c879d9;color:#152016;border-color:#e3f1bd;box-shadow:0 0 16px #a4c87988}
 .actions button:focus-visible{outline:2px solid #d8edb5;outline-offset:3px}
+
+/* Weather control shares the existing action row without covering movement controls. */
+#weatherButton{width:68px!important;border-radius:28px!important;font-size:7px!important;letter-spacing:.35px!important}
+#weatherButton.active{background:#557f91d9;border-color:#c4e5ec;box-shadow:0 0 14px #80b9ca66}
+@media (max-width:700px){.actions{gap:6px}.actions button{width:48px;height:48px}#weatherButton{width:62px!important}}
