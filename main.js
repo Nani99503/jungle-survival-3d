@@ -2,6 +2,7 @@ import * as THREE from "three";
 
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
+const hint = document.querySelector("#hint");
 const playLandscapeButton = document.querySelector("#playLandscape");
 const rotateMessage = document.querySelector("#rotateMessage");
 playLandscapeButton?.addEventListener("click", async () => {
