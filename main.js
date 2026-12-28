@@ -226,7 +226,7 @@ grassMaterial.onBeforeCompile = shader => {
   shader.uniforms.uGrassTime = { value: 0 };
   shader.vertexShader = shader.vertexShader.replace(
     "#include <common>",
-    "#include <common>\\nuniform float uGrassTime;"
+    "#include <common>\nuniform float uGrassTime;"
   );
   shader.vertexShader = shader.vertexShader.replace(
     "#include <begin_vertex>",
