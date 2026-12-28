@@ -106,3 +106,8 @@
   .map-panel{top:48px;width:clamp(100px,13vw,135px)}
   .mission{top:clamp(150px,38vh,175px)}
 }
+
+/* Functional action and equipment controls. */
+#actionButton,#gearButton{font-size:8px;letter-spacing:.5px}
+#gearButton.active{background:#a4c879d9;color:#152016;border-color:#e3f1bd;box-shadow:0 0 16px #a4c87988}
+.actions button:focus-visible{outline:2px solid #d8edb5;outline-offset:3px}
