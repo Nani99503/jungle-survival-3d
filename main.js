@@ -228,6 +228,7 @@ for (let i = 0; i < 190; i++) {
   const tree = new THREE.Group();
   tree.position.set(x, terrainHeight(x, z), z);
   tree.rotation.y = random() * Math.PI * 2;
+  tree.updateMatrixWorld(true);
 
   const trunkHeight = (5.1 + random() * 2.0) * scale;
   const trunk = new THREE.Mesh(
