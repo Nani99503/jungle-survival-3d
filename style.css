@@ -104,5 +104,5 @@
 }
 @media (orientation:landscape) and (max-height:420px){
   .map-panel{top:48px;width:clamp(100px,13vw,135px)}
-  .mission{top:clamp(125px,31vh,160px)}
+  .mission{top:clamp(150px,38vh,175px)}
 }
