@@ -85,3 +85,24 @@
   .mission h1 { font-size: clamp(25px, 5vw, 38px); }
   .vitals { top: 21%; }
 }
+
+/* Compact live map: stays in the upper-left and avoids touch controls. */
+.map-panel{
+  position:absolute;z-index:3;top:clamp(48px,8vh,68px);left:clamp(12px,2.2vw,28px);
+  width:clamp(112px,15vw,172px);padding:6px;
+  border:1px solid rgba(208,229,183,.55);border-radius:10px;
+  background:rgba(8,20,13,.68);box-shadow:0 5px 18px #0005;
+  backdrop-filter:blur(7px);pointer-events:none;
+}
+.map-heading{display:flex;justify-content:space-between;align-items:center;margin:0 2px 4px;
+  color:#e7efd9;font-size:7px;font-weight:700;letter-spacing:1.2px}
+.map-legend{display:flex;align-items:center;gap:4px;color:#b9d2c4;font-size:6px;letter-spacing:.7px}
+.map-legend i{display:inline-block;width:12px;height:3px;border-radius:3px;background:#55c8df}
+#miniMap{display:block;width:100%;height:auto;aspect-ratio:3/2;border-radius:5px}
+@media (orientation:landscape) and (min-width:600px){
+  .mission{top:clamp(145px,27vh,205px)}
+}
+@media (orientation:landscape) and (max-height:420px){
+  .map-panel{top:48px;width:clamp(100px,13vw,135px)}
+  .mission{top:clamp(125px,31vh,160px)}
+}
