@@ -24,11 +24,13 @@ const viewWidth = mount.clientWidth || innerWidth;
 const viewHeight = mount.clientHeight || innerHeight;
 const camera = new THREE.PerspectiveCamera(70, viewWidth / viewHeight, 0.1, 500);
 camera.position.set(0, 1.7, 8);
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+const isMobileDevice = matchMedia("(max-width: 900px), (pointer: coarse)").matches;
+const renderer = new THREE.WebGLRenderer({ antialias: !isMobileDevice, powerPreference: "high-performance" });
+const renderPixelRatio = () => Math.min(devicePixelRatio || 1, isMobileDevice ? 1.1 : 1.35);
+renderer.setPixelRatio(renderPixelRatio());
 renderer.setSize(viewWidth, viewHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.12;
@@ -38,7 +40,7 @@ scene.add(new THREE.HemisphereLight(0xcfe6d0, 0x283322, 1.65));
 const sun = new THREE.DirectionalLight(0xffedc6, 2.2);
 sun.position.set(-35, 65, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(isMobileDevice ? 1024 : 1536, isMobileDevice ? 1024 : 1536);
 sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
 sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
 sun.shadow.bias = -0.00025;
@@ -1289,11 +1291,17 @@ function drawMiniMap() {
   mapCtx.restore();
 }
 
-const clock=new THREE.Clock();
+const clock = new THREE.Clock();
 let lastMapDraw = -1;
-function animate(){
+let lastFrameTime = 0;
+const targetFrameInterval = isMobileDevice ? 1000 / 30 : 1000 / 45;
+function animate(now = 0) {
   requestAnimationFrame(animate);
-  const elapsed = clock.elapsedTime;
+  // Cap rendering to a steady rate on phones instead of overworking the GPU.
+  if (now - lastFrameTime < targetFrameInterval) return;
+  const dt = Math.min(lastFrameTime ? (now - lastFrameTime) / 1000 : 1 / 30, 0.05);
+  lastFrameTime = now;
+  const elapsed = clock.getElapsedTime();
   shaftUniforms.uTime.value = elapsed;
   dustMaterial.uniforms.uTime.value = elapsed;
   for (const mist of mistLayers) {
@@ -1301,7 +1309,6 @@ function animate(){
     mist.position.z += Math.sin(elapsed * 0.045 + mist.userData.phase) * 0.0015;
     mist.material.opacity = 0.16 + (0.04 * (0.5 + 0.5 * Math.sin(elapsed * 0.22 + mist.userData.phase)));
   }
-  const dt=Math.min(clock.getDelta(),0.04);
   // Soft canopy sway simulates a light breeze without moving tree bases.
   for (const tree of trees.children) {
     tree.rotation.z = Math.sin(elapsed * 0.72 + tree.userData.windPhase) * tree.userData.windAmount;
@@ -1347,5 +1354,5 @@ setTimeout(()=>loading?.remove(),1600);
 addEventListener("resize",()=>{
   const w=mount.clientWidth||innerWidth, h=mount.clientHeight||innerHeight;
   camera.aspect=w/h;camera.updateProjectionMatrix();
-  renderer.setSize(w,h);renderer.setPixelRatio(Math.min(devicePixelRatio,1.75));
+  renderer.setSize(w,h);renderer.setPixelRatio(renderPixelRatio());
 });
