@@ -69,7 +69,7 @@ ground.receiveShadow = true;
 scene.add(ground);
 
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x493628, roughness: 1 });
-const leafMats = [0x244c2c, 0x315b32, 0x3f6938, 0x1e4228].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
+const leafMats = [0x397044, 0x4b8047, 0x5c9250, 0x2d6037].map(c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.95 }));
 const trunkGeo = new THREE.CylinderGeometry(0.22, 0.42, 5.2, 9);
 const canopyGeo = new THREE.SphereGeometry(1.55, 12, 9);
 const trees = new THREE.Group();
@@ -83,7 +83,7 @@ for(let i=0;i<155;i++){
   const x = Math.cos(angle) * radius;
   const z = Math.sin(angle) * radius;
   if(Math.abs(x)<5 && z<7 && z>-18) continue;
-  const scale = 0.75 + random() * 1.15;
+  const scale = 0.62 + random() * 0.72;
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; tree.add(trunk);
@@ -115,10 +115,10 @@ function terrainHeight(x, z) {
 }
 
 // Instanced grass: many blades in one draw call for mobile-friendly rendering.
-const grassGeometry = new THREE.ConeGeometry(0.055, 0.62, 4, 1);
+const grassGeometry = new THREE.ConeGeometry(0.075, 0.78, 4, 1);
 grassGeometry.translate(0, 0.31, 0);
 const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x78934b, roughness: 1, vertexColors: true });
-const grassCount = 1450;
+const grassCount = 4200;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
 const grassColor = new THREE.Color();
@@ -156,7 +156,7 @@ for(let i=0;i<48;i++){
 }
 
 // Small fern-like plants add detail close to the player.
-const plantMat = new THREE.MeshStandardMaterial({color:0x47743c,roughness:1,side:THREE.DoubleSide});
+const plantMat = new THREE.MeshStandardMaterial({color:0x568747,roughness:1,side:THREE.DoubleSide});
 for(let i=0;i<90;i++){
   const a=random()*Math.PI*2, r=4+random()*34, x=Math.cos(a)*r, z=Math.sin(a)*r;
   const group=new THREE.Group();
