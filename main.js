@@ -107,6 +107,43 @@ for(let i=0;i<155;i++){
   tree.position.set(x, 0, z); tree.rotation.y = random()*Math.PI; trees.add(tree);
 }
 
+// Shared terrain-height function keeps vegetation grounded on the rolling landscape.
+function terrainHeight(x, z) {
+  return Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7;
+}
+
+// Instanced grass: many blades in one draw call for mobile-friendly rendering.
+const grassGeometry = new THREE.ConeGeometry(0.055, 0.62, 4, 1);
+grassGeometry.translate(0, 0.31, 0);
+const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x78934b, roughness: 1, vertexColors: true });
+const grassCount = 1450;
+const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
+const grassDummy = new THREE.Object3D();
+const grassColor = new THREE.Color();
+for (let i = 0; i < grassCount; i++) {
+  const a = random() * Math.PI * 2;
+  const r = 5 + Math.sqrt(random()) * 52;
+  const x = Math.cos(a) * r;
+  const z = Math.sin(a) * r;
+  if (Math.abs(x) < 3.2 && z < 13 && z > -24) {
+    grassDummy.position.set(x, -100, z);
+    grassDummy.scale.setScalar(0.001);
+  } else {
+    const height = 0.55 + random() * 0.9;
+    grassDummy.position.set(x, terrainHeight(x, z) + 0.01, z);
+    grassDummy.rotation.set((random() - 0.5) * 0.18, random() * Math.PI, (random() - 0.5) * 0.18);
+    grassDummy.scale.set(0.75 + random() * 0.65, height, 0.75 + random() * 0.65);
+  }
+  grassDummy.updateMatrix();
+  grass.setMatrixAt(i, grassDummy.matrix);
+  const tint = 0.78 + random() * 0.42;
+  grassColor.setRGB(0.62 * tint, 0.78 * tint, 0.42 * tint);
+  grass.setColorAt(i, grassColor);
+}
+grass.instanceMatrix.needsUpdate = true;
+if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+scene.add(grass);
+
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x686b59, roughness: 1 });
 for(let i=0;i<48;i++){
   const a=random()*Math.PI*2, r=7+random()*95;
@@ -125,7 +162,7 @@ for(let i=0;i<90;i++){
     leaf.position.set(Math.cos(j*1.25)*0.22,0.48,Math.sin(j*1.25)*0.22);
     leaf.rotation.z=-0.55; leaf.rotation.x=Math.sin(j*1.25)*0.45; group.add(leaf);
   }
-  group.position.set(x,0,z); group.scale.setScalar(0.65+random()*0.65); scene.add(group);
+  group.position.set(x,terrainHeight(x,z),z); group.scale.setScalar(0.65+random()*0.65); scene.add(group);
 }
 
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
@@ -171,7 +208,7 @@ function animate(){
     player.x+=(Math.sin(player.yaw)*-f+Math.cos(player.yaw)*s)*pace*dt;
     player.z+=(Math.cos(player.yaw)*f+Math.sin(player.yaw)*s)*pace*dt;
   }
-  const terrainY=0.1+Math.sin(player.x*0.055)*1.2+Math.cos(player.z*0.07)*0.9+Math.sin((player.x+player.z)*0.025)*1.7;
+  const terrainY=terrainHeight(player.x, player.z) + 0.1;
   camera.position.set(player.x,terrainY+1.7,player.z);
   camera.rotation.order="YXZ";camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
   renderer.render(scene,camera);
