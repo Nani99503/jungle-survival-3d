@@ -25,7 +25,7 @@ const viewHeight = mount.clientHeight || innerHeight;
 const camera = new THREE.PerspectiveCamera(70, viewWidth / viewHeight, 0.1, 500);
 camera.position.set(0, 1.7, 8);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
 renderer.setSize(viewWidth, viewHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -38,10 +38,12 @@ scene.add(new THREE.HemisphereLight(0xcfe6d0, 0x283322, 1.65));
 const sun = new THREE.DirectionalLight(0xffedc6, 2.2);
 sun.position.set(-35, 65, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
 sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
-sun.shadow.bias = -0.0003;
+sun.shadow.bias = -0.00025;
+sun.shadow.normalBias = 0.025;
+sun.shadow.radius = 4;
 scene.add(sun);
 
 const groundGeo = new THREE.PlaneGeometry(260, 260, 100, 100);
@@ -107,7 +109,13 @@ const barkTexture = new THREE.CanvasTexture(barkCanvas);
 barkTexture.colorSpace = THREE.SRGBColorSpace;
 barkTexture.wrapS = barkTexture.wrapT = THREE.RepeatWrapping;
 barkTexture.repeat.set(1.5, 1);
-const trunkMat = new THREE.MeshStandardMaterial({ map: barkTexture, color: 0xc1a184, roughness: 1 });
+const barkBumpTexture = new THREE.CanvasTexture(barkCanvas);
+barkBumpTexture.wrapS = barkBumpTexture.wrapT = THREE.RepeatWrapping;
+barkBumpTexture.repeat.set(1.5, 1);
+const trunkMat = new THREE.MeshStandardMaterial({
+  map: barkTexture, bumpMap: barkBumpTexture, bumpScale: 0.075,
+  color: 0xc1a184, roughness: 0.94
+});
 // Procedural foliage texture: mottled greens, soft veins and tiny light gaps.
 const leafCanvas = document.createElement("canvas");
 leafCanvas.width = 256; leafCanvas.height = 256;
@@ -479,29 +487,71 @@ for (let i = 0; i < 125; i++) {
 twigs.instanceMatrix.needsUpdate = true;
 forestFloorDetails.add(twigs);
 
-// Broad fern leaves replace the old cone-shaped plants that appeared as black spikes.
-const plantMat = new THREE.MeshBasicMaterial({ color: 0x5f9f45, side: THREE.DoubleSide });
-const fernLeafGeometry = new THREE.BufferGeometry();
-fernLeafGeometry.setAttribute("position", new THREE.Float32BufferAttribute([
-  -0.13,0,0, 0.13,0,0, 0.02,0.78,0.13,
-  -0.13,0,0, 0.02,0.78,0.13, -0.02,0.78,-0.13
-],3));
-fernLeafGeometry.setIndex([0,1,2,3,4,5]);
-fernLeafGeometry.computeVertexNormals();
-for(let i=0;i<48;i++){
-  const a=random()*Math.PI*2, r=5+random()*32, x=Math.cos(a)*r, z=Math.sin(a)*r;
-  const group=new THREE.Group();
-  const leafCount=4+Math.floor(random()*3);
-  for(let j=0;j<leafCount;j++){
-    const leaf=new THREE.Mesh(fernLeafGeometry,plantMat);
-    leaf.rotation.y=(j/leafCount)*Math.PI*2;
-    leaf.rotation.x=0.12+random()*0.28;
-    leaf.scale.setScalar(0.8+random()*0.35);
-    group.add(leaf);
+// Detailed fern colonies: curved rachises with paired, individually shaped leaflets.
+const fernLeafShape = new THREE.Shape();
+fernLeafShape.moveTo(-0.035, 0);
+fernLeafShape.quadraticCurveTo(-0.11, 0.12, -0.075, 0.28);
+fernLeafShape.lineTo(-0.045, 0.38);
+fernLeafShape.lineTo(-0.018, 0.31);
+fernLeafShape.lineTo(0, 0.46);
+fernLeafShape.lineTo(0.022, 0.31);
+fernLeafShape.lineTo(0.052, 0.38);
+fernLeafShape.lineTo(0.078, 0.27);
+fernLeafShape.quadraticCurveTo(0.11, 0.11, 0.035, 0);
+const fernLeafGeo = new THREE.ShapeGeometry(fernLeafShape, 4);
+const fernLeafMats = [0x315f32,0x477b3b,0x5b9148,0x729f50].map(color =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.9, side: THREE.DoubleSide })
+);
+const fernStemMat = new THREE.MeshStandardMaterial({ color: 0x536c36, roughness: 1 });
+const fernColonies = new THREE.Group();
+scene.add(fernColonies);
+for (let i = 0; i < 72; i++) {
+  const a = random() * Math.PI * 2;
+  const r = 5 + Math.sqrt(random()) * 39;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const fern = new THREE.Group();
+  const frondCount = 5 + Math.floor(random() * 4);
+  for (let f = 0; f < frondCount; f++) {
+    const angle = (f / frondCount) * Math.PI * 2 + random() * 0.45;
+    const length = 0.72 + random() * 0.72;
+    const rise = 0.48 + random() * 0.55;
+    const direction = new THREE.Vector3(Math.cos(angle) * length, rise, Math.sin(angle) * length);
+    const stem = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.009, 0.022, direction.length(), 5),
+      fernStemMat
+    );
+    stem.position.copy(direction).multiplyScalar(0.5);
+    stem.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), direction.clone().normalize());
+    fern.add(stem);
+
+    // Alternating leaflets form a feathered fern silhouette along each curved frond.
+    for (let pair = 0; pair < 9; pair++) {
+      const t = 0.16 + pair * 0.085;
+      const center = direction.clone().multiplyScalar(t);
+      const taper = 1 - t * 0.72;
+      for (const side of [-1, 1]) {
+        const sideDir = new THREE.Vector3(
+          Math.cos(angle + side * 0.95) * (0.42 + random() * 0.16),
+          0.12 + random() * 0.16,
+          Math.sin(angle + side * 0.95) * (0.42 + random() * 0.16)
+        ).normalize();
+        const leaflet = new THREE.Mesh(fernLeafGeo, fernLeafMats[Math.floor(random() * fernLeafMats.length)]);
+        leaflet.position.copy(center).addScaledVector(sideDir, 0.055);
+        leaflet.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), sideDir);
+        leaflet.scale.setScalar((0.42 + random() * 0.2) * taper);
+        fern.add(leaflet);
+      }
+    }
+    const tip = new THREE.Mesh(fernLeafGeo, fernLeafMats[Math.floor(random() * fernLeafMats.length)]);
+    tip.position.copy(direction);
+    tip.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), direction.clone().normalize());
+    tip.scale.setScalar(0.48);
+    fern.add(tip);
   }
-  group.position.set(x,terrainHeight(x,z),z);
-  group.scale.setScalar(0.55+random()*0.45);
-  scene.add(group);
+  fern.position.set(x, terrainHeight(x,z) + 0.025, z);
+  fern.rotation.y = random() * Math.PI * 2;
+  fern.scale.setScalar(0.72 + random() * 0.65);
+  fernColonies.add(fern);
 }
 
 // Broadleaf ground plants and tiny flowering accents break up repeated grass tufts.
