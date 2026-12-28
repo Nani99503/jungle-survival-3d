@@ -2,6 +2,20 @@ import * as THREE from "three";
 
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
+const playLandscapeButton = document.querySelector("#playLandscape");
+const rotateMessage = document.querySelector("#rotateMessage");
+playLandscapeButton?.addEventListener("click", async () => {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+      await document.documentElement.requestFullscreen();
+    }
+    if (screen.orientation?.lock) await screen.orientation.lock("landscape");
+    rotateMessage.textContent = "Landscape mode requested. If the screen stays upright, rotate your phone manually.";
+  } catch (error) {
+    rotateMessage.textContent = "Please rotate your phone sideways. Your browser does not allow automatic landscape mode here.";
+  }
+});
+
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x819b83);
 scene.fog = new THREE.FogExp2(0x819b83, 0.009);
