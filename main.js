@@ -154,97 +154,165 @@ scene.add(trees);
 
 let seed = 8341;
 function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
-// Individual leaf silhouettes layered over canopy cores (single instanced draw call).
+// Natural tree architecture: irregular limbs, fine twigs and dense individual leaves.
 const canopyLeafGeo = new THREE.BufferGeometry();
-const canopyLeafVerts = [], canopyLeafIndices = [];
-for (let k = 0; k <= 6; k++) {
-  const t = k / 6, y = (t - 0.5) * 1.05;
-  const width = Math.pow(Math.sin(Math.PI * t), 0.82) * 0.19;
-  canopyLeafVerts.push(-width,y,Math.sin(t*Math.PI)*0.035,width,y,Math.sin(t*Math.PI)*0.035);
-  if (k < 6) { const q=k*2; canopyLeafIndices.push(q,q+1,q+2,q+1,q+3,q+2); }
+const leafVertices = [], leafUvs = [], leafIndices = [];
+for (let k = 0; k <= 8; k++) {
+  const t = k / 8;
+  const y = t - 0.5;
+  const width = Math.pow(Math.sin(Math.PI * t), 0.78) * 0.19;
+  leafVertices.push(-width, y, 0, width, y, 0);
+  leafUvs.push(0, t, 1, t);
+  if (k < 8) {
+    const q = k * 2;
+    leafIndices.push(q, q + 1, q + 2, q + 1, q + 3, q + 2);
+  }
 }
-canopyLeafGeo.setAttribute("position",new THREE.Float32BufferAttribute(canopyLeafVerts,3));
-canopyLeafGeo.setIndex(canopyLeafIndices); canopyLeafGeo.computeVertexNormals();
-const canopyLeafMat = new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.78,side:THREE.DoubleSide});
-const canopyLeafMesh = new THREE.InstancedMesh(canopyLeafGeo,canopyLeafMat,42000);
+canopyLeafGeo.setAttribute("position", new THREE.Float32BufferAttribute(leafVertices, 3));
+canopyLeafGeo.setAttribute("uv", new THREE.Float32BufferAttribute(leafUvs, 2));
+canopyLeafGeo.setIndex(leafIndices);
+canopyLeafGeo.computeVertexNormals();
+const canopyLeafMat = new THREE.MeshStandardMaterial({
+  map: leafTexture, color: 0xffffff, roughness: 0.82,
+  metalness: 0, side: THREE.DoubleSide
+});
+const canopyLeafMesh = new THREE.InstancedMesh(canopyLeafGeo, canopyLeafMat, 72000);
 canopyLeafMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
-const leafWorldDummy = new THREE.Object3D(), leafWorldColor = new THREE.Color();
+const leafWorldDummy = new THREE.Object3D();
+const leafWorldColor = new THREE.Color();
 let canopyLeafIndex = 0;
+const leafTones = [0x9dbd68,0x83a954,0x6f9849,0x568541,0x3e7138,0x2e5d32,0xb0c879,0x477b3b];
 
-for(let i=0;i<190;i++){
+function addBranch(tree, start, end, radius, scale) {
+  const direction = new THREE.Vector3().subVectors(end, start);
+  const length = direction.length();
+  const geometry = new THREE.CylinderGeometry(radius * 0.38 * scale, radius * scale, length, 7, 1);
+  const branch = new THREE.Mesh(geometry, trunkMat);
+  branch.position.copy(start).add(end).multiplyScalar(0.5);
+  branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), direction.normalize());
+  branch.castShadow = true;
+  branch.receiveShadow = true;
+  tree.add(branch);
+}
+
+function addLeaf(localPosition, localDirection, tree, leafLength, huePick) {
+  if (canopyLeafIndex >= 72000) return;
+  const worldPosition = tree.localToWorld(localPosition.clone());
+  const worldDirection = localDirection.clone().normalize().transformDirection(tree.matrixWorld);
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), worldDirection);
+  q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), random() * Math.PI * 2));
+  const widthScale = 0.72 + random() * 0.52;
+  leafWorldDummy.position.copy(worldPosition);
+  leafWorldDummy.quaternion.copy(q);
+  leafWorldDummy.scale.set(widthScale, leafLength, 0.8 + random() * 0.35);
+  leafWorldDummy.updateMatrix();
+  canopyLeafMesh.setMatrixAt(canopyLeafIndex, leafWorldDummy.matrix);
+  leafWorldColor.setHex(leafTones[huePick % leafTones.length]);
+  canopyLeafMesh.setColorAt(canopyLeafIndex, leafWorldColor);
+  canopyLeafIndex++;
+}
+
+const trees = new THREE.Group();
+scene.add(trees);
+let seed = 8341;
+function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+
+for (let i = 0; i < 190; i++) {
   const angle = random() * Math.PI * 2;
   const radius = 9 + random() * 105;
   const x = Math.cos(angle) * radius;
   const z = Math.sin(angle) * radius;
-  if(Math.abs(x)<5 && z<7 && z>-18) continue;
+  if (Math.abs(x) < 5 && z < 7 && z > -18) continue;
+
   const scale = 0.62 + random() * 0.72;
   const tree = new THREE.Group();
   tree.position.set(x, terrainHeight(x, z), z);
-  tree.rotation.y = random() * Math.PI;
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
-  trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
-  // Flared surface roots break up the straight-cylinder silhouette at ground level.
-  for (let rootIndex = 0; rootIndex < 4; rootIndex++) {
-    const rootAngle = rootIndex * Math.PI * 0.5 + random() * 0.22;
-    const root = new THREE.Mesh(rootGeo, trunkMat);
-    root.position.set(Math.cos(rootAngle) * 0.34 * scale, 0.48 * scale, Math.sin(rootAngle) * 0.34 * scale);
-    root.rotation.z = Math.cos(rootAngle) * 0.72;
-    root.rotation.x = -Math.sin(rootAngle) * 0.72;
-    root.scale.setScalar(scale);
-    root.castShadow = true;
-    root.receiveShadow = true;
-    tree.add(root);
+  tree.rotation.y = random() * Math.PI * 2;
+
+  const trunkHeight = (5.1 + random() * 2.0) * scale;
+  const trunk = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.16 * scale, 0.42 * scale, trunkHeight, 16, 7),
+    trunkMat
+  );
+  trunk.position.y = trunkHeight * 0.5;
+  trunk.castShadow = true;
+  trunk.receiveShadow = true;
+  tree.add(trunk);
+
+  // Buttress roots spread unevenly over the forest floor.
+  const rootCount = 5 + Math.floor(random() * 3);
+  for (let r = 0; r < rootCount; r++) {
+    const a = (r / rootCount) * Math.PI * 2 + (random() - 0.5) * 0.55;
+    const reach = (0.75 + random() * 1.0) * scale;
+    const rootStart = new THREE.Vector3(Math.cos(a) * 0.12 * scale, 0.34 * scale, Math.sin(a) * 0.12 * scale);
+    const rootEnd = new THREE.Vector3(Math.cos(a) * reach, 0.045 * scale, Math.sin(a) * reach);
+    addBranch(tree, rootStart, rootEnd, 0.23 + random() * 0.08, 1);
   }
-  // Short, tapered limbs sit beneath the foliage instead of poking through it.
-  for (let b = 0; b < 3; b++) {
-    const branch = new THREE.Mesh(branchGeo, trunkMat);
-    const branchAngle = b * (Math.PI * 2 / 3) + random() * 0.35;
-    branch.position.set(Math.cos(branchAngle) * 0.28 * scale, (3.85 + b * 0.16) * scale, Math.sin(branchAngle) * 0.28 * scale);
-    branch.rotation.z = Math.cos(branchAngle) * 0.72;
-    branch.rotation.x = Math.sin(branchAngle) * 0.72;
-    branch.scale.setScalar(scale);
-    branch.castShadow = true;
-    tree.add(branch);
-  }
-  // Layered canopy clusters create a fuller tree silhouette than one angular crown.
-  const canopy = new THREE.Group();
-  const canopyParts = [
-    [-1.05, 4.75, 0.05, 1.0],
-    [ 0.95, 4.85, 0.10, 1.02],
-    [ 0.00, 5.65, 0.00, 1.12],
-    [-0.15, 4.95, 1.05, 0.82],
-    [ 0.95, 5.55, -0.85, 0.78],
-    [-1.05, 5.35, -0.85, 0.76]
-  ];
-  for (const [cx, cy, cz, size] of canopyParts) {
-    // Build each crown from individual leaves only: no hidden sphere/ball canopy.
-    const treeRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tree.rotation.y, 0));
-    const clusterCenter = new THREE.Vector3(cx * scale, cy * scale, cz * scale);
-    for (let leafIndex = 0; leafIndex < 36 && canopyLeafIndex < 42000; leafIndex++) {
-      const azimuth = random() * Math.PI * 2;
-      const elevation = (random() - 0.5) * 2.25;
-      const radial = new THREE.Vector3(Math.cos(azimuth)*Math.cos(elevation), Math.sin(elevation), Math.sin(azimuth)*Math.cos(elevation)).normalize();
-      const depth = 0.58 + random() * 0.62;
-      const localPoint = clusterCenter.clone().add(new THREE.Vector3(radial.x*size*scale*1.12*depth, radial.y*size*scale*0.92*depth, radial.z*size*scale*1.12*depth));
-      const worldPosition = localPoint.applyQuaternion(treeRotation).add(tree.position);
-      const worldNormal = radial.clone().applyQuaternion(treeRotation).normalize();
-      const leafQuaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1), worldNormal);
-      leafQuaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1), random()*Math.PI*2));
-      const leafScale = 0.48 + random()*0.48;
-      leafWorldDummy.position.copy(worldPosition); leafWorldDummy.quaternion.copy(leafQuaternion);
-      leafWorldDummy.scale.set(leafScale,leafScale,leafScale); leafWorldDummy.updateMatrix();
-      canopyLeafMesh.setMatrixAt(canopyLeafIndex, leafWorldDummy.matrix);
-      const tones=[0x88ad58,0x6f9b49,0x4d873d,0x356d35,0xa0bd69,0x285a30,0x5e9145];
-      leafWorldColor.setHex(tones[Math.floor(random()*tones.length)]);
-      canopyLeafMesh.setColorAt(canopyLeafIndex, leafWorldColor);
-      canopyLeafIndex++;
+
+  // A non-symmetrical crown: primary limbs split into smaller, angled branches.
+  const limbCount = 7 + Math.floor(random() * 6);
+  for (let b = 0; b < limbCount; b++) {
+    const a = (b / limbCount) * Math.PI * 2 + (random() - 0.5) * 0.8;
+    const startY = (3.25 + random() * 2.1) * scale;
+    const start = new THREE.Vector3(
+      Math.cos(a) * 0.13 * scale, startY, Math.sin(a) * 0.13 * scale
+    );
+    const reach = (1.25 + random() * 1.55) * scale;
+    const rise = (0.45 + random() * 1.65) * scale;
+    const end = new THREE.Vector3(
+      Math.cos(a) * reach, startY + rise, Math.sin(a) * reach
+    );
+    addBranch(tree, start, end, (0.105 + random() * 0.045), scale);
+
+    // Two or three secondary twigs split off at different points on each limb.
+    const twigCount = 2 + Math.floor(random() * 2);
+    for (let t = 0; t < twigCount; t++) {
+      const along = 0.42 + random() * 0.58;
+      const base = start.clone().lerp(end, along);
+      const sideAngle = a + (random() > 0.5 ? 1 : -1) * (0.45 + random() * 0.85);
+      const twigLength = (0.55 + random() * 0.95) * scale;
+      const twigEnd = base.clone().add(new THREE.Vector3(
+        Math.cos(sideAngle) * twigLength,
+        (0.18 + random() * 0.75) * scale,
+        Math.sin(sideAngle) * twigLength
+      ));
+      addBranch(tree, base, twigEnd, 0.045 + random() * 0.025, scale);
+
+      // Leaves grow in small overlapping sprays along the twig, not as a ball.
+      const leafCount = 13 + Math.floor(random() * 9);
+      for (let l = 0; l < leafCount; l++) {
+        const alongTwig = 0.12 + random() * 0.98;
+        const leafBase = base.clone().lerp(twigEnd, alongTwig);
+        const side = random() * Math.PI * 2;
+        const spread = (0.12 + random() * 0.28) * scale;
+        leafBase.add(new THREE.Vector3(Math.cos(side) * spread, (random() - 0.25) * spread, Math.sin(side) * spread));
+        const leafDirection = new THREE.Vector3(
+          Math.cos(side) * (0.45 + random() * 0.7),
+          (random() - 0.15) * 0.9,
+          Math.sin(side) * (0.45 + random() * 0.7)
+        ).add(twigEnd.clone().sub(base).normalize().multiplyScalar(0.25));
+        addLeaf(leafBase, leafDirection, tree, 0.42 + random() * 0.42, Math.floor(random() * leafTones.length));
+      }
     }
   }
-  tree.add(canopy);
+
+  tree.userData.windPhase = i * 0.61;
+  tree.userData.windAmount = 0.006 + (i % 5) * 0.0014;
   trees.add(tree);
+  tree.updateMatrixWorld(true);
 }
 
 canopyLeafMesh.count = canopyLeafIndex;
+canopyLeafMat.onBeforeCompile = shader => {
+  shader.uniforms.uLeafWindTime = { value: 0 };
+  shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeafWindTime;");
+  shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+    float leafWind = sin(uLeafWindTime * 0.8 + instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.13);
+    transformed.x += leafWind * 0.025 * (position.y + 0.5);
+    transformed.z += cos(uLeafWindTime * 0.63 + instanceMatrix[3].z * 0.11) * 0.012 * (position.y + 0.5);`);
+  canopyLeafMat.userData.windShader = shader;
+};
+canopyLeafMat.customProgramCacheKey = () => "jungle-natural-leaf-wind-v2";
 canopyLeafMesh.instanceMatrix.needsUpdate = true;
 if (canopyLeafMesh.instanceColor) canopyLeafMesh.instanceColor.needsUpdate = true;
 canopyLeafMesh.computeBoundingSphere();
@@ -733,6 +801,7 @@ function animate(){
   // Water shader and drifting ripple rings animate together along the stream.
   waterUniforms.uTime.value = elapsed;
   if (grassMaterial.userData.windShader) grassMaterial.userData.windShader.uniforms.uGrassTime.value = elapsed;
+  if (canopyLeafMat.userData.windShader) canopyLeafMat.userData.windShader.uniforms.uLeafWindTime.value = elapsed;
   for (const ring of ripples) {
     const phase = (elapsed * 0.055 + ring.userData.phase / (Math.PI * 2)) % 1;
     const point = streamCurve.getPoint(phase);
