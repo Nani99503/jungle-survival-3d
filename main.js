@@ -154,6 +154,23 @@ scene.add(trees);
 
 let seed = 8341;
 function random(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+// Individual leaf silhouettes layered over canopy cores (single instanced draw call).
+const canopyLeafGeo = new THREE.BufferGeometry();
+const canopyLeafVerts = [], canopyLeafIndices = [];
+for (let k = 0; k <= 6; k++) {
+  const t = k / 6, y = (t - 0.5) * 1.05;
+  const width = Math.pow(Math.sin(Math.PI * t), 0.82) * 0.19;
+  canopyLeafVerts.push(-width,y,Math.sin(t*Math.PI)*0.035,width,y,Math.sin(t*Math.PI)*0.035);
+  if (k < 6) { const q=k*2; canopyLeafIndices.push(q,q+1,q+2,q+1,q+3,q+2); }
+}
+canopyLeafGeo.setAttribute("position",new THREE.Float32BufferAttribute(canopyLeafVerts,3));
+canopyLeafGeo.setIndex(canopyLeafIndices); canopyLeafGeo.computeVertexNormals();
+const canopyLeafMat = new THREE.MeshStandardMaterial({color:0xffffff,roughness:0.78,side:THREE.DoubleSide});
+const canopyLeafMesh = new THREE.InstancedMesh(canopyLeafGeo,canopyLeafMat,12000);
+canopyLeafMesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+const leafWorldDummy = new THREE.Object3D(), leafWorldColor = new THREE.Color();
+let canopyLeafIndex = 0;
+
 for(let i=0;i<190;i++){
   const angle = random() * Math.PI * 2;
   const radius = 9 + random() * 105;
@@ -162,6 +179,8 @@ for(let i=0;i<190;i++){
   if(Math.abs(x)<5 && z<7 && z>-18) continue;
   const scale = 0.62 + random() * 0.72;
   const tree = new THREE.Group();
+  tree.position.set(x, terrainHeight(x, z), z);
+  tree.rotation.y = random() * Math.PI;
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = 2.25 * scale; trunk.scale.setScalar(scale); trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
   // Flared surface roots break up the straight-cylinder silhouette at ground level.
@@ -204,10 +223,34 @@ for(let i=0;i<190;i++){
     foliage.rotation.y = random() * Math.PI;
     foliage.castShadow = i < 42 && random() > 0.72;
     canopy.add(foliage);
+    const treeRotation = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, tree.rotation.y, 0));
+    const clusterCenter = new THREE.Vector3(cx * scale, cy * scale, cz * scale);
+    for (let leafIndex = 0; leafIndex < 10 && canopyLeafIndex < 12000; leafIndex++) {
+      const azimuth = random() * Math.PI * 2, elevation = (random() - 0.5) * 1.75;
+      const radial = new THREE.Vector3(Math.cos(azimuth)*Math.cos(elevation),Math.sin(elevation),Math.sin(azimuth)*Math.cos(elevation)).normalize();
+      const localPoint = clusterCenter.clone().add(new THREE.Vector3(radial.x*size*scale*1.48,radial.y*size*scale*1.22,radial.z*size*scale*1.48));
+      const worldPosition = localPoint.applyQuaternion(treeRotation).add(tree.position);
+      const worldNormal = radial.clone().applyQuaternion(treeRotation).normalize();
+      const leafQuaternion = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,0,1),worldNormal);
+      leafQuaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),random()*Math.PI*2));
+      const leafScale = 0.65 + random()*0.72;
+      leafWorldDummy.position.copy(worldPosition); leafWorldDummy.quaternion.copy(leafQuaternion);
+      leafWorldDummy.scale.set(leafScale,leafScale,leafScale); leafWorldDummy.updateMatrix();
+      canopyLeafMesh.setMatrixAt(canopyLeafIndex,leafWorldDummy.matrix);
+      const tones=[0x79a94d,0x4d873d,0x356d35,0x91b85a,0x285a30];
+      leafWorldColor.setHex(tones[Math.floor(random()*tones.length)]);
+      canopyLeafMesh.setColorAt(canopyLeafIndex,leafWorldColor); canopyLeafIndex++;
+    }
   }
   tree.add(canopy);
-  tree.position.set(x, Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7, z); tree.rotation.y = random()*Math.PI; trees.add(tree);
+  trees.add(tree);
 }
+
+canopyLeafMesh.count = canopyLeafIndex;
+canopyLeafMesh.instanceMatrix.needsUpdate = true;
+if (canopyLeafMesh.instanceColor) canopyLeafMesh.instanceColor.needsUpdate = true;
+canopyLeafMesh.computeBoundingSphere();
+scene.add(canopyLeafMesh);
 
 // Shared terrain-height function keeps vegetation grounded on the rolling landscape.
 function terrainHeight(x, z) {
