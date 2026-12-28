@@ -1059,6 +1059,87 @@ for (let i = 0; i < (22); i++) {
   scene.add(flower);
 }
 
+// Micro-scale rainforest life: clustered mushrooms, damp stones and lichen.
+ // Shared instancing adds close-up ground detail without hundreds of extra draw calls.
+const mushroomStemGeo = new THREE.CylinderGeometry(0.025, 0.038, 0.16, 7);
+const mushroomCapGeo = new THREE.SphereGeometry(0.085, 9, 6);
+const mushroomStemMat = new THREE.MeshStandardMaterial({ color: 0xd0c5a0, roughness: 1 });
+const mushroomCapMats = [0x9b5638, 0xb4774b, 0x6e4938].map(color =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.92 })
+);
+const mushroomStems = new THREE.InstancedMesh(mushroomStemGeo, mushroomStemMat, 520);
+const mushroomCaps = mushroomCapMats.map(mat => new THREE.InstancedMesh(mushroomCapGeo, mat, 180));
+const groundDetailDummy = new THREE.Object3D();
+let mushroomIndex = 0;
+const mushroomCapCounts = [0, 0, 0];
+for (let cluster = 0; cluster < 175; cluster++) {
+  const a = random() * Math.PI * 2;
+  const r = 4 + random() * 43;
+  const cx = Math.cos(a) * r, cz = Math.sin(a) * r;
+  const members = 2 + Math.floor(random() * 4);
+  for (let m = 0; m < members && mushroomIndex < 520; m++) {
+    const x = cx + (random() - 0.5) * 0.72;
+    const z = cz + (random() - 0.5) * 0.72;
+    if (Math.abs(x) < 4 && z < 9 && z > -19) continue;
+    const y = terrainHeight(x, z);
+    const h = 0.11 + random() * 0.12;
+    groundDetailDummy.position.set(x, y + h * 0.5, z);
+    groundDetailDummy.rotation.set(0, random() * Math.PI * 2, (random() - 0.5) * 0.18);
+    groundDetailDummy.scale.set(0.8 + random() * 0.5, h / 0.16, 0.8 + random() * 0.5);
+    groundDetailDummy.updateMatrix();
+    mushroomStems.setMatrixAt(mushroomIndex++, groundDetailDummy.matrix);
+    const tone = Math.floor(random() * mushroomCaps.length);
+    const capIndex = mushroomCapCounts[tone]++;
+    if (capIndex < 180) {
+      groundDetailDummy.position.set(x, y + h + 0.045, z);
+      groundDetailDummy.scale.set(0.75 + random() * 0.5, 0.42 + random() * 0.2, 0.75 + random() * 0.5);
+      groundDetailDummy.updateMatrix();
+      mushroomCaps[tone].setMatrixAt(capIndex, groundDetailDummy.matrix);
+    }
+  }
+}
+mushroomStems.count = mushroomIndex;
+mushroomStems.castShadow = true;
+scene.add(mushroomStems);
+mushroomCaps.forEach((mesh, i) => { mesh.count = mushroomCapCounts[i]; mesh.castShadow = true; scene.add(mesh); });
+
+const dampStoneGeo = new THREE.DodecahedronGeometry(0.22, 1);
+const dampStoneMat = new THREE.MeshStandardMaterial({ color: 0x596052, roughness: 0.96, metalness: 0.01 });
+const dampStones = new THREE.InstancedMesh(dampStoneGeo, dampStoneMat, 260);
+const lichenGeo = new THREE.SphereGeometry(0.12, 7, 5);
+const lichenMats = [0x8b9852, 0x657c42, 0xa3a36a].map(color =>
+  new THREE.MeshStandardMaterial({ color, roughness: 1 })
+);
+const lichenMeshes = lichenMats.map(mat => new THREE.InstancedMesh(lichenGeo, mat, 110));
+const lichenCounts = [0, 0, 0];
+let stoneIndex = 0;
+for (let i = 0; i < 260; i++) {
+  const a = random() * Math.PI * 2, r = 5 + random() * 48;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (Math.abs(x) < 4 && z < 9 && z > -19) continue;
+  const y = terrainHeight(x, z);
+  const size = 0.35 + random() * 1.15;
+  groundDetailDummy.position.set(x, y + size * 0.17, z);
+  groundDetailDummy.rotation.set(random() * 0.3, random() * Math.PI, random() * 0.25);
+  groundDetailDummy.scale.set(size, size * (0.45 + random() * 0.35), size * (0.75 + random() * 0.5));
+  groundDetailDummy.updateMatrix();
+  dampStones.setMatrixAt(stoneIndex++, groundDetailDummy.matrix);
+  if (random() > 0.28) {
+    const tone = Math.floor(random() * lichenMeshes.length);
+    const li = lichenCounts[tone]++;
+    if (li < 110) {
+      groundDetailDummy.position.set(x + (random() - 0.5) * size, y + size * 0.35, z + (random() - 0.5) * size);
+      groundDetailDummy.scale.set(size * 0.32, 0.035 + random() * 0.035, size * 0.24);
+      groundDetailDummy.updateMatrix();
+      lichenMeshes[tone].setMatrixAt(li, groundDetailDummy.matrix);
+    }
+  }
+}
+dampStones.count = stoneIndex;
+dampStones.castShadow = true;
+scene.add(dampStones);
+lichenMeshes.forEach((mesh, i) => { mesh.count = lichenCounts[i]; scene.add(mesh); });
+
 // A winding forest stream adds a landmark and depth without external assets.
 const streamPoints = [
   new THREE.Vector3(15, 0, -72),
