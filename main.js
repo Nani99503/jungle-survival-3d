@@ -74,14 +74,22 @@ const skyMaterial = new THREE.ShaderMaterial({
       sky += vec3(0.20, 0.16, 0.09) * horizonGlow * 0.28;
       vec2 cloudUV = d.xz / max(0.22, d.y + 0.48);
       cloudUV = cloudUV * vec2(2.1, 1.35) + vec2(uTime * 0.006, uTime * 0.002);
-      float cloud = cloudField(cloudUV);
-      float cloudMask = smoothstep(0.48, 0.73, cloud) * smoothstep(-0.10, 0.34, d.y);
+      float broadCloud = cloudField(cloudUV);
+      float cloudDetail = cloudField(cloudUV * 2.7 + vec2(4.2, -2.8));
+      float cloudMask = smoothstep(0.47, 0.72, broadCloud + (cloudDetail - 0.5) * 0.12)
+                      * smoothstep(-0.10, 0.34, d.y);
+      float cloudSilver = smoothstep(0.52, 0.78, cloudDetail) * cloudMask;
       float cloudLight = 0.72 + 0.28 * max(d.y, 0.0);
-      sky = mix(sky, vec3(0.84, 0.88, 0.83) * cloudLight, cloudMask * 0.62);
+      vec3 cloudColor = mix(vec3(0.66, 0.76, 0.77), vec3(0.96, 0.96, 0.88), cloudSilver);
+      sky = mix(sky, cloudColor * cloudLight, cloudMask * 0.68);
+      float highCloud = cloudField(cloudUV * 0.48 + vec2(-uTime * 0.002, uTime * 0.001));
+      float highMask = smoothstep(0.58, 0.79, highCloud) * smoothstep(0.18, 0.62, d.y);
+      sky = mix(sky, vec3(0.76, 0.84, 0.85), highMask * 0.16);
       float sunDot = max(dot(d, normalize(uSunDirection)), 0.0);
       float sunDisk = smoothstep(0.9991, 0.99975, sunDot);
       float sunHalo = pow(sunDot, 18.0) * 0.38 + pow(sunDot, 5.0) * 0.10;
-      sky += vec3(1.0, 0.72, 0.40) * (sunHalo + sunDisk * 1.8);
+      float wideSunGlow = pow(sunDot, 2.2) * 0.055;
+      sky += vec3(1.0, 0.72, 0.40) * (sunHalo + sunDisk * 1.8 + wideSunGlow);
       gl_FragColor = vec4(sky, 1.0);
     }
   `
@@ -1281,17 +1289,27 @@ const streamMaterial = new THREE.ShaderMaterial({
       vec3 N = normalize(vWorldNormal);
       vec3 V = normalize(cameraPosition - vWorldPosition);
       float fresnel = pow(1.0 - max(dot(N, V), 0.0), 2.2);
-      float flow = sin(vWorldPosition.x * 1.7 + vWorldPosition.z * 0.42 - uTime * 2.1);
-      float crossFlow = sin(vWorldPosition.z * 2.4 + vWorldPosition.x * 0.65 + uTime * 1.35);
-      float sparkle = pow(max(0.0, flow * crossFlow * 0.5 + 0.5), 9.0);
-      float bands = smoothstep(0.72, 0.98, sin(vWorldPosition.x * 0.8 + vWorldPosition.z * 1.3 - uTime * 1.7));
-      vec3 deepWater = vec3(0.018, 0.19, 0.22);
-      vec3 shallowWater = vec3(0.045, 0.39, 0.43);
-      vec3 color = mix(deepWater, shallowWater, 0.42 + vWave * 0.16);
-      color += vec3(0.10, 0.25, 0.25) * bands * 0.25;
-      color += vec3(0.48, 0.72, 0.68) * sparkle * 0.42;
-      color += vec3(0.22, 0.38, 0.34) * fresnel * 0.42;
-      gl_FragColor = vec4(color, 0.97);
+      float flowA = sin(vWorldPosition.x * 1.55 + vWorldPosition.z * 0.38 - uTime * 1.9);
+      float flowB = sin(vWorldPosition.z * 2.15 + vWorldPosition.x * 0.72 + uTime * 1.25);
+      float fineRipples = sin(vWorldPosition.x * 5.2 - vWorldPosition.z * 2.1 - uTime * 3.4)
+                        * sin(vWorldPosition.z * 4.4 + uTime * 2.7);
+      float sparkle = pow(max(0.0, flowA * flowB * 0.5 + 0.5), 8.0);
+      float glintPattern = pow(max(0.0, fineRipples * 0.5 + 0.5), 12.0);
+      float bands = smoothstep(0.68, 0.98, sin(vWorldPosition.x * 0.72 + vWorldPosition.z * 1.18 - uTime * 1.55));
+      vec3 lightDir = normalize(vec3(-0.42, 0.82, 0.34));
+      vec3 halfDir = normalize(lightDir + V);
+      float specular = pow(max(dot(N, halfDir), 0.0), 54.0) * (0.35 + sparkle * 0.8);
+      float softSpecular = pow(max(dot(N, halfDir), 0.0), 13.0) * 0.16;
+      float depthTint = smoothstep(-0.2, 0.65, vWave);
+      vec3 deepWater = vec3(0.012, 0.105, 0.135);
+      vec3 shallowWater = vec3(0.035, 0.34, 0.36);
+      vec3 color = mix(deepWater, shallowWater, 0.34 + depthTint * 0.24);
+      color += vec3(0.08, 0.22, 0.22) * bands * 0.28;
+      color += vec3(0.34, 0.62, 0.60) * sparkle * 0.30;
+      color += vec3(0.48, 0.68, 0.62) * glintPattern * 0.10;
+      color += vec3(0.70, 0.88, 0.78) * (specular + softSpecular);
+      color += vec3(0.20, 0.42, 0.38) * fresnel * 0.48;
+      gl_FragColor = vec4(color, 0.98);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }
