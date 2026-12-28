@@ -427,6 +427,66 @@ for (let i = 0; i < 190; i++) {
     }
   }
 
+
+  // Hanging rainforest vines: curved stems with alternating leaf clusters.
+  // They are children of each tree, so the whole vine sways with its host tree.
+  const vineCount = (i % 3 === 0) ? 2 : (i % 4 === 0 ? 1 : 0);
+  for (let v = 0; v < vineCount; v++) {
+    const vineAngle = random() * Math.PI * 2;
+    const vineReach = (1.55 + random() * 1.35) * scale;
+    const vineStart = new THREE.Vector3(
+      Math.cos(vineAngle) * vineReach,
+      (trunkHeight * 0.72) + random() * (trunkHeight * 0.22),
+      Math.sin(vineAngle) * vineReach
+    );
+    const vineDrop = (1.8 + random() * 2.8) * scale;
+    const vineEnd = new THREE.Vector3(
+      vineStart.x + Math.cos(vineAngle + 0.65) * (0.35 + random() * 0.55) * scale,
+      Math.max(0.75, vineStart.y - vineDrop),
+      vineStart.z + Math.sin(vineAngle + 0.65) * (0.35 + random() * 0.55) * scale
+    );
+    const vineMid = vineStart.clone().lerp(vineEnd, 0.52);
+    vineMid.x += Math.cos(vineAngle + 1.2) * 0.38 * scale;
+    vineMid.z += Math.sin(vineAngle + 1.2) * 0.38 * scale;
+    const vineCurve = new THREE.CatmullRomCurve3([
+      vineStart,
+      vineStart.clone().lerp(vineMid, 0.48),
+      vineMid,
+      vineEnd
+    ]);
+    const vine = new THREE.Mesh(
+      new THREE.TubeGeometry(vineCurve, 18, 0.018 * scale, 5, false),
+      new THREE.MeshStandardMaterial({
+        color: v % 2 === 0 ? 0x354f25 : 0x49632c,
+        roughness: 0.96
+      })
+    );
+    vine.castShadow = true;
+    tree.add(vine);
+
+    const vineLeafCount = 10 + Math.floor(random() * 7);
+    for (let l = 0; l < vineLeafCount; l++) {
+      const t = 0.12 + (l / vineLeafCount) * 0.82;
+      const point = vineCurve.getPoint(t);
+      const tangent = vineCurve.getTangent(t).normalize();
+      const side = (l % 2 === 0 ? 1 : -1) * (0.22 + random() * 0.28);
+      const leafPoint = point.clone().add(new THREE.Vector3(
+        Math.cos(vineAngle + Math.PI / 2) * side,
+        (random() - 0.5) * 0.18,
+        Math.sin(vineAngle + Math.PI / 2) * side
+      ));
+      const vineLeaf = new THREE.Mesh(canopyLeafGeo, leafMats[Math.floor(random() * leafMats.length)]);
+      vineLeaf.position.copy(leafPoint);
+      const leafDirection = tangent.clone().multiplyScalar(0.38)
+        .add(new THREE.Vector3(Math.cos(vineAngle + Math.PI / 2) * side, 0.22 + random() * 0.25,
+                               Math.sin(vineAngle + Math.PI / 2) * side));
+      vineLeaf.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), leafDirection.normalize());
+      vineLeaf.rotateY(random() * Math.PI * 2);
+      vineLeaf.scale.set(0.48 + random() * 0.28, 0.52 + random() * 0.42, 0.8);
+      tree.add(vineLeaf);
+    }
+  }
+
   tree.userData.windPhase = i * 0.61;
   tree.userData.windAmount = 0.006 + (i % 5) * 0.0014;
   trees.add(tree);
@@ -459,7 +519,7 @@ const shrubMats = [0x315f35, 0x426d3c, 0x527b43, 0x294f2d].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
 );
 const shrubGeo = new THREE.IcosahedronGeometry(0.62, 1);
-for (let i = 0; i < 78; i++) {
+for (let i = 0; i < 105; i++) {
   const a = random() * Math.PI * 2;
   const r = 7 + random() * 72;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -645,7 +705,7 @@ const fernLeafMats = [0x315f32,0x477b3b,0x5b9148,0x729f50].map(color =>
 const fernStemMat = new THREE.MeshStandardMaterial({ color: 0x536c36, roughness: 1 });
 const fernColonies = new THREE.Group();
 scene.add(fernColonies);
-for (let i = 0; i < 30; i++) {
+for (let i = 0; i < 58; i++) {
   const a = random() * Math.PI * 2;
   const r = 5 + Math.sqrt(random()) * 39;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
