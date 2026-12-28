@@ -114,36 +114,49 @@ function terrainHeight(x, z) {
   return Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7;
 }
 
-// Instanced grass: many blades in one draw call for mobile-friendly rendering.
-const grassGeometry = new THREE.ConeGeometry(0.075, 0.78, 4, 1);
-grassGeometry.translate(0, 0.31, 0);
-const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x78934b, roughness: 1, vertexColors: true });
-const grassCount = 4200;
+// Instanced grass tufts: three broad, tapered blades per tuft.
+const grassPositions = [];
+const grassIndices = [];
+for (let blade = 0; blade < 3; blade++) {
+  const angle = blade * (Math.PI * 2 / 3);
+  const dx = Math.cos(angle), dz = Math.sin(angle);
+  const sideX = -dz * 0.075, sideZ = dx * 0.075;
+  const base = grassPositions.length / 3;
+  const height = 0.42 + blade * 0.09;
+  const lean = 0.10 + blade * 0.025;
+  grassPositions.push(-sideX, 0, -sideZ, sideX, 0, sideZ, dx * lean, height, dz * lean);
+  grassIndices.push(base, base + 1, base + 2);
+}
+const grassGeometry = new THREE.BufferGeometry();
+grassGeometry.setAttribute("position", new THREE.Float32BufferAttribute(grassPositions, 3));
+grassGeometry.setIndex(grassIndices);
+grassGeometry.computeVertexNormals();
+const grassMaterial = new THREE.MeshStandardMaterial({
+  color: 0x6f9b45, roughness: 1, side: THREE.DoubleSide,
+  emissive: 0x172b0b, emissiveIntensity: 0.22
+});
+const grassCount = 1900;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
-const grassColor = new THREE.Color();
 for (let i = 0; i < grassCount; i++) {
   const a = random() * Math.PI * 2;
-  const r = 5 + Math.sqrt(random()) * 52;
+  const r = 5 + Math.sqrt(random()) * 48;
   const x = Math.cos(a) * r;
   const z = Math.sin(a) * r;
-  if (Math.abs(x) < 3.2 && z < 13 && z > -24) {
+  const inOpenStartArea = Math.abs(x) < 3.2 && z < 13 && z > -24;
+  if (inOpenStartArea) {
     grassDummy.position.set(x, -100, z);
     grassDummy.scale.setScalar(0.001);
   } else {
-    const height = 0.55 + random() * 0.9;
-    grassDummy.position.set(x, terrainHeight(x, z) + 0.01, z);
-    grassDummy.rotation.set((random() - 0.5) * 0.18, random() * Math.PI, (random() - 0.5) * 0.18);
-    grassDummy.scale.set(0.75 + random() * 0.65, height, 0.75 + random() * 0.65);
+    const size = 0.7 + random() * 0.75;
+    grassDummy.position.set(x, terrainHeight(x, z) + 0.015, z);
+    grassDummy.rotation.set(0, random() * Math.PI * 2, (random() - 0.5) * 0.18);
+    grassDummy.scale.set(size, size, size);
   }
   grassDummy.updateMatrix();
   grass.setMatrixAt(i, grassDummy.matrix);
-  const tint = 0.78 + random() * 0.42;
-  grassColor.setRGB(0.62 * tint, 0.78 * tint, 0.42 * tint);
-  grass.setColorAt(i, grassColor);
 }
 grass.instanceMatrix.needsUpdate = true;
-if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 scene.add(grass);
 
 const rockMat = new THREE.MeshStandardMaterial({ color: 0x686b59, roughness: 1 });
