@@ -6,11 +6,13 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x819b83);
 scene.fog = new THREE.FogExp2(0x819b83, 0.009);
 
-const camera = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.1, 500);
+const viewWidth = mount.clientWidth || innerWidth;
+const viewHeight = mount.clientHeight || innerHeight;
+const camera = new THREE.PerspectiveCamera(70, viewWidth / viewHeight, 0.1, 500);
 camera.position.set(0, 1.7, 8);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 1.6));
-renderer.setSize(innerWidth, innerHeight);
+renderer.setSize(viewWidth, viewHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -245,14 +247,14 @@ const clock=new THREE.Clock();
 function animate(){
   requestAnimationFrame(animate);
   const dt=Math.min(clock.getDelta(),0.04);
-  const forward=(keys.w||keys.arrowup?-1:0)+(keys.s||keys.arrowdown?1:0)+joyY;
+  const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyY;
   const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;
   const length=Math.hypot(forward,side);
   const pace=running?9:5;
   if(length>0.08){
     const f=forward/Math.max(1,length),s=side/Math.max(1,length);
-    player.x+=(Math.sin(player.yaw)*-f+Math.cos(player.yaw)*s)*pace*dt;
-    player.z+=(Math.cos(player.yaw)*f+Math.sin(player.yaw)*s)*pace*dt;
+    player.x+=(-Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*pace*dt;
+    player.z+=(-Math.cos(player.yaw)*f-Math.sin(player.yaw)*s)*pace*dt;
   }
   const terrainY=terrainHeight(player.x, player.z) + 0.1;
   jumpVelocity-=16*dt;
@@ -265,6 +267,7 @@ function animate(){
 animate();
 setTimeout(()=>loading?.remove(),1600);
 addEventListener("resize",()=>{
-  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();
-  renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+  const w=mount.clientWidth||innerWidth, h=mount.clientHeight||innerHeight;
+  camera.aspect=w/h;camera.updateProjectionMatrix();
+  renderer.setSize(w,h);renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
 });
