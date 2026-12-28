@@ -443,7 +443,7 @@ for (let i = 0; i < (190); i++) {
   tree.add(trunk);
 
   // Buttress roots spread unevenly over the forest floor.
-  const rootCount = isMobileDevice ? (species === 0 ? 5 : 4) : ((species === 0 ? 8 : (species === 2 ? 6 : 5)) + Math.floor(random() * 3));
+  const rootCount = (species === 0 ? 8 : (species === 2 ? 6 : 5)) + Math.floor(random() * 3);
   for (let r = 0; r < rootCount; r++) {
     const a = (r / rootCount) * Math.PI * 2 + (random() - 0.5) * 0.55;
     const reach = (0.75 + random() * 1.0) * scale * (species === 0 ? 1.32 : 1.0);
@@ -484,7 +484,7 @@ for (let i = 0; i < (190); i++) {
   }
 
   // A non-symmetrical crown: primary limbs split into smaller, angled branches.
-  const limbCount = isMobileDevice ? (species === 1 ? 8 : 7) : ((species === 1 ? 14 : (species === 2 ? 9 : 10)) + Math.floor(random() * 4));
+  const limbCount = (species === 1 ? 14 : (species === 2 ? 9 : 10)) + Math.floor(random() * 4);
   for (let b = 0; b < limbCount; b++) {
     const a = (b / limbCount) * Math.PI * 2 + (random() - 0.5) * 0.8;
     const startY = (species === 2 ? 4.2 + random() * 2.0 : 3.25 + random() * 2.1) * scale;
@@ -512,7 +512,7 @@ for (let i = 0; i < (190); i++) {
     }
 
     // Two or three secondary twigs split off at different points on each limb.
-    const twigCount = isMobileDevice ? (species === 1 ? 2 : 1) : ((species === 1 ? 5 : (species === 2 ? 3 : 4)) + Math.floor(random() * 2));
+    const twigCount = (species === 1 ? 5 : (species === 2 ? 3 : 4)) + Math.floor(random() * 2);
     for (let t = 0; t < twigCount; t++) {
       const along = 0.42 + random() * 0.58;
       const base = start.clone().lerp(end, along);
@@ -526,7 +526,7 @@ for (let i = 0; i < (190); i++) {
       addBranch(tree, base, twigEnd, 0.045 + random() * 0.025, scale);
 
       // Leaves grow in small overlapping sprays along the twig, not as a ball.
-      const leafCount = isMobileDevice ? 15 + Math.floor(random() * 5) : ((species === 1 ? 29 : 22) + Math.floor(random() * 12));
+      const leafCount = (species === 1 ? 29 : 22) + Math.floor(random() * 12);
       for (let l = 0; l < leafCount; l++) {
         const alongTwig = 0.12 + random() * 0.98;
         const leafBase = base.clone().lerp(twigEnd, alongTwig);
@@ -546,7 +546,7 @@ for (let i = 0; i < (190); i++) {
 
   // Hanging rainforest vines: curved stems with alternating leaf clusters.
   // They are children of each tree, so the whole vine sways with its host tree.
-  const vineCount = isMobileDevice ? (i % 8 === 0 ? 1 : 0) : (species === 1 ? (i % 4 === 0 ? 1 : 0) : ((i % 3 === 0) ? 2 : (i % 4 === 0 ? 1 : 0)));
+  const vineCount = species === 1 ? (i % 4 === 0 ? 1 : 0) : ((i % 3 === 0) ? 2 : (i % 4 === 0 ? 1 : 0));
   for (let v = 0; v < vineCount; v++) {
     const vineAngle = random() * Math.PI * 2;
     const vineReach = (1.55 + random() * 1.35) * scale;
