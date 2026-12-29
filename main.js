@@ -16,11 +16,11 @@ scene.fog = new THREE.Fog(0x9db8a0, 55, 210);
 
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
 renderer.shadowMap.autoUpdate = true;
 renderer.setClearColor(0x9db8a0, 1);
 renderer.info.autoReset = true;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = false; // Keep the real-time jungle responsive on mid-range phones and laptops.
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -31,7 +31,7 @@ const hemi = new THREE.HemisphereLight(0xc9e4f3, 0x27351f, 1.05);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe6c2, 2.65);
 sun.position.set(-35, 55, 25);
-sun.castShadow = true;
+sun.castShadow = false;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.00008;
 sun.shadow.normalBias = 0.018;
@@ -104,32 +104,23 @@ const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE
 let seed = 92741;
 function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 const animatedTrees = [];
-for (let i = 0; i < 145; i++) {
+for (let i = 0; i < 82; i++) {
   const a = rand() * Math.PI * 2, r = 13 + rand() * 91;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x - 10) < 13 && Math.abs(z + 35) < 9) continue;
   const y = heightAt(x,z);
   const tree = new THREE.Group();
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 1.75; trunk.castShadow = true; tree.add(trunk);
-  // Bark ridges and layered needle clusters add silhouette and surface detail.
-  for(let groove=0;groove<5;groove++){
-    const bark=new THREE.Mesh(new THREE.CylinderGeometry(.018,.028,2.8,5),new THREE.MeshStandardMaterial({color:groove%2?0x493522:0x765235,roughness:1}));
-    bark.position.set(Math.cos(groove*1.256)*.23,1.7,Math.sin(groove*1.256)*.23);tree.add(bark);
-  }
-  for(let branch=0;branch<9;branch++){
-    const y=2.15+branch*.34, angle=branch*2.399;
-    const limb=new THREE.Mesh(new THREE.CylinderGeometry(.025,.075,1.15,5),trunkMat);
-    limb.position.set(Math.cos(angle)*.52,y,Math.sin(angle)*.52);limb.rotation.z=Math.cos(angle)*.72;limb.rotation.x=Math.sin(angle)*.72;tree.add(limb);
-  }
-  // Overlapping rounded foliage clusters create a fuller, less triangular canopy.
-  for (let cluster = 0; cluster < 7; cluster++) {
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 1.75; trunk.castShadow = false; tree.add(trunk);
+  // Keep tree geometry lightweight: the old bark/branch loops created thousands of draw calls.
+  // A compact layered canopy preserves the forest silhouette without stalling input.
+  for (let cluster = 0; cluster < 5; cluster++) {
     const crown = new THREE.Mesh(leafGeo, leafMats[Math.floor(rand() * leafMats.length)]);
     const angle = cluster * 2.399;
     const ring = cluster === 0 ? 0 : 0.92 + rand() * 0.38;
     crown.position.set(Math.cos(angle) * ring, 3.05 + (cluster % 3) * 0.92, Math.sin(angle) * ring);
     crown.scale.set(1.35 + rand() * 0.38, 1.05 + rand() * 0.32, 1.25 + rand() * 0.42);
     crown.rotation.y = rand() * Math.PI * 2;
-    crown.castShadow = true; crown.receiveShadow = true; tree.add(crown);
+    crown.castShadow = false; crown.receiveShadow = false; tree.add(crown);
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
@@ -137,7 +128,7 @@ for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 2), new THREE.MeshStandardMaterial({ color: 0x777b68, roughness: 1 }));
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
-  rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
+  rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=false; rock.receiveShadow=false; scene.add(rock);
 }
 
 // Natural grass clumps: crossed, gently curved blades instead of hundreds of dark cone spikes.
@@ -177,7 +168,7 @@ for (let i = 0; i < grassCount; i++) {
 }
 grass.instanceMatrix.needsUpdate = true;
 if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
-grass.receiveShadow = true;
+grass.receiveShadow = false;
 scene.add(grass);
 
 
@@ -188,7 +179,7 @@ fernGeo.setAttribute("position",new THREE.Float32BufferAttribute(fernV,3));fernG
 const fernLeafMat=new THREE.MeshStandardMaterial({color:0x568344,roughness:.92,side:THREE.DoubleSide});
 const fernCountDense=230,fernDense=new THREE.InstancedMesh(fernGeo,fernLeafMat,fernCountDense);
 for(let i=0;i<fernCountDense;i++){const a=rand()*Math.PI*2,r=5+rand()*86,x=Math.cos(a)*r,z=Math.sin(a)*r;grassDummy.position.set(x,heightAt(x,z)+.02,z);grassDummy.rotation.set((rand()-.5)*.18,rand()*Math.PI*2,0);const sc=.55+rand()*1.05;grassDummy.scale.set(sc,sc,sc);grassDummy.updateMatrix();fernDense.setMatrixAt(i,grassDummy.matrix);fernDense.setColorAt(i,new THREE.Color().setHSL(.25+rand()*.07,.42+rand()*.2,.27+rand()*.18));}
-fernDense.instanceMatrix.needsUpdate=true;if(fernDense.instanceColor)fernDense.instanceColor.needsUpdate=true;fernDense.castShadow=true;scene.add(fernDense);
+fernDense.instanceMatrix.needsUpdate=true;if(fernDense.instanceColor)fernDense.instanceColor.needsUpdate=true;fernDense.castShadow=false;scene.add(fernDense);
 
 // Irregular damp-soil patches and shallow puddles.
 const mudMat=new THREE.MeshStandardMaterial({color:0x302b20,roughness:.96,transparent:true,opacity:.78});
@@ -533,7 +524,7 @@ document.querySelector("#gearButton")?.addEventListener("click", () => { sun.int
 function resize(){
   const w = mount.clientWidth || innerWidth, h = mount.clientHeight || innerHeight;
   camera.aspect = w/h; camera.updateProjectionMatrix();
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 900 ? 1.2 : 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 900 ? 1 : 1.15));
   renderer.setSize(w,h);
 }
 addEventListener("resize", resize); resize();
