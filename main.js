@@ -39,6 +39,7 @@ const skyMaterial = new THREE.ShaderMaterial({
     uniform float uTime;
     uniform float uWeather;
     uniform vec3 uSunDirection;
+
     float hash(vec2 p) {
       p = fract(p * vec2(123.34, 456.21));
       p += dot(p, p + 45.32);
@@ -51,38 +52,67 @@ const skyMaterial = new THREE.ShaderMaterial({
                  mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);
     }
     float fbm(vec2 p) {
-      float value = 0.0, amplitude = 0.5;
+      float value = 0.0, amplitude = 0.52;
       for (int i=0; i<5; i++) {
         value += amplitude * noise(p);
-        p = p * 2.02 + vec2(13.1,7.7);
-        amplitude *= 0.5;
+        p = p * 2.03 + vec2(17.7,9.2);
+        amplitude *= 0.49;
       }
       return value;
     }
     void main() {
       vec3 d = normalize(vSkyDirection);
-      float h = max(d.y, 0.0);
-      vec3 zenith = vec3(0.075,0.25,0.43);
-      vec3 horizon = vec3(0.72,0.79,0.75);
-      vec3 sky = mix(horizon, zenith, pow(h,0.62));
-      sky += vec3(0.12,0.105,0.065) * exp(-abs(d.y-0.055)*19.0);
+      float h = clamp(d.y,0.0,1.0);
+      vec3 zenith = vec3(0.055,0.19,0.36);
+      vec3 upperSky = vec3(0.13,0.37,0.58);
+      vec3 horizon = vec3(0.69,0.79,0.79);
+      vec3 sky = mix(horizon,upperSky,pow(h,0.48));
+      sky = mix(sky,zenith,smoothstep(0.35,0.98,h)*0.82);
+      float haze = exp(-abs(d.y-0.025)*24.0);
+      sky = mix(sky,vec3(0.83,0.84,0.77),haze*0.42);
+
       vec3 sunDir = normalize(uSunDirection);
-      float sun = max(dot(d,sunDir),0.0);
-      sky += vec3(1.0,0.72,0.42) * pow(sun,420.0) * 2.2;
-      sky += vec3(1.0,0.57,0.29) * pow(sun,13.0) * 0.22;
-      vec2 cloudUV = d.xz / max(d.y+0.22,0.18);
-      cloudUV *= 1.55;
-      cloudUV += vec2(uTime*0.008,uTime*0.003);
-      float clouds = fbm(cloudUV*2.0);
-      float cloudShape = smoothstep(0.48,0.73,clouds + (1.0-h)*0.13);
-      float cloudBand = smoothstep(-0.02,0.12,d.y) * (1.0-smoothstep(0.48,0.78,d.y));
-      float cloudAmount = cloudShape * cloudBand;
-      vec3 cloudColor = mix(vec3(0.68,0.75,0.76),vec3(0.98,0.91,0.77),smoothstep(0.0,0.55,sun));
-      sky = mix(sky,cloudColor,cloudAmount*0.72);
-      vec3 stormSky = mix(vec3(0.075,0.105,0.13),vec3(0.27,0.34,0.36),pow(h,0.7));
-      vec3 rainSky = mix(vec3(0.25,0.34,0.37),vec3(0.39,0.49,0.51),pow(h,0.7));
-      sky = mix(sky,rainSky,clamp(uWeather,0.0,1.0));
+      float sunDot = max(dot(d,sunDir),0.0);
+      float halo = pow(sunDot,5.0);
+      float glow = pow(sunDot,24.0);
+      float sunDisc = pow(sunDot,620.0);
+      sky += vec3(1.0,0.57,0.28)*halo*0.12;
+      sky += vec3(1.0,0.76,0.48)*glow*0.26;
+      sky += vec3(1.0,0.91,0.72)*sunDisc*2.4;
+
+      // Broad cumulus banks with soft edges, bright sunlit tops and shaded bases.
+      vec2 cloudUV = d.xz / max(d.y+0.20,0.16);
+      vec2 drift = vec2(uTime*0.0065,uTime*0.0022);
+      vec2 baseUV = cloudUV*1.35 + drift;
+      float broad = fbm(baseUV*1.65);
+      float detail = fbm(baseUV*4.2 + vec2(8.3,3.1));
+      float billow = broad*0.78 + detail*0.22;
+      float cloudMask = smoothstep(0.43,0.70,billow + (1.0-h)*0.10);
+      float cloudBand = smoothstep(-0.08,0.08,d.y) * (1.0-smoothstep(0.66,0.91,d.y));
+      float cloud = cloudMask*cloudBand;
+
+      // Fine broken wisps sit above the larger tropical cloud formations.
+      vec2 wispUV = cloudUV*3.4 + vec2(-uTime*0.0025,uTime*0.001);
+      float wisps = fbm(wispUV*2.1);
+      float wispMask = smoothstep(0.60,0.78,wisps)*smoothstep(0.30,0.62,d.y);
+      float wispAmount = wispMask*0.22;
+
+      float sunFacing = smoothstep(-0.15,0.72,dot(normalize(vec3(d.x,0.55,d.z)),sunDir));
+      vec3 cloudTop = mix(vec3(0.60,0.69,0.72),vec3(1.0,0.91,0.76),sunFacing);
+      vec3 cloudBase = vec3(0.34,0.43,0.47);
+      float verticalLight = smoothstep(0.0,0.55,detail);
+      vec3 cloudColor = mix(cloudBase,cloudTop,verticalLight);
+      cloudColor += vec3(1.0,0.77,0.51)*glow*cloud*0.16;
+      sky = mix(sky,cloudColor,cloud*0.84);
+      sky = mix(sky,vec3(0.78,0.84,0.86),wispAmount);
+
+      // Weather blends retain the cloud structure while changing atmospheric depth.
+      vec3 rainSky = mix(vec3(0.22,0.31,0.36),vec3(0.39,0.51,0.57),pow(h,0.72));
+      vec3 stormSky = mix(vec3(0.055,0.075,0.095),vec3(0.22,0.29,0.34),pow(h,0.72));
+      vec3 rainCloud = mix(vec3(0.19,0.25,0.29),vec3(0.48,0.56,0.59),verticalLight);
+      sky = mix(sky,rainSky,clamp(uWeather,0.0,1.0)*0.88);
       sky = mix(sky,stormSky,clamp(uWeather-1.0,0.0,1.0));
+      sky = mix(sky,rainCloud,cloud*clamp(uWeather,0.0,1.0)*0.68);
       gl_FragColor = vec4(sky,1.0);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
