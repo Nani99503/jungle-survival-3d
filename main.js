@@ -331,7 +331,7 @@ for(let i=0;i<52;i++){
 }
 // Thin physically based water coat adds screen-space transmission/refraction over planar reflections.
 const waterRefractionMat=new THREE.MeshPhysicalMaterial({color:0x9ac5c3,metalness:0,roughness:.12,ior:1.333,transmission:.22,thickness:.75,clearcoat:.9,clearcoatRoughness:.1,transparent:true,opacity:.3,depthWrite:false});
-const waterRefraction=new THREE.Mesh(waterGeometry.clone(),waterRefractionMat);
+const waterRefraction=new THREE.Mesh(waterGeometry,waterRefractionMat);
 waterRefraction.rotation.x=-Math.PI/2;waterRefraction.position.set(10,0.195,-35);waterRefraction.renderOrder=2;scene.add(waterRefraction);
 // Broken shoreline foam and small ripples soften the boundary between water and mud.
 const shoreMat=new THREE.MeshBasicMaterial({color:0xc8d5c8,transparent:true,opacity:.19,depthWrite:false});
@@ -1375,6 +1375,7 @@ function animate(){
   sunRays.forEach((ray,i)=>{ray.material.opacity=.022+.012*Math.sin(t*.35+i*1.7);ray.rotation.y=Math.sin(t*.12+i)*.08;});
   if(!state.moving){chest.scale.y=1+Math.sin(t*1.7)*.012;faceGroup.rotation.y=Math.sin(t*.42)*.035;}
   water.position.y = 0.18 + Math.sin(clock.elapsedTime*0.8)*0.018;
+  waterRefraction.position.y = water.position.y + 0.015;
   const waterPos=waterGeometry.attributes.position;
   for(let i=0;i<waterPos.count;i++){
     const x=waterPos.getX(i),z=waterPos.getY(i);
