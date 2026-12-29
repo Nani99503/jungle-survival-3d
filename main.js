@@ -910,6 +910,56 @@ viewModel.visible=false; camera.add(viewModel);
 
 const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false, firstPerson: false, velocityX: 0, velocityZ: 0 };
 const keys = {};
+let mapLastDraw=-1;
+function drawWorldMap(){
+  const w=240,h=160, image=mapCtx.createImageData(w,h), data=image.data;
+  // Orthographic top-down projection of the actual 220 x 220 playable terrain.
+  for(let py=0;py<h;py++) for(let px=0;px<w;px++){
+    const wx=(px/w)*220-110, wz=(py/h)*220-110;
+    const elevation=heightAt(wx,wz);
+    const grain=Math.sin(wx*1.7+wz*.8)*Math.cos(wz*1.25-wx*.42);
+    const canopy=(Math.sin(wx*.19+Math.sin(wz*.12)*2)*Math.cos(wz*.17-wx*.08)+1)*.5;
+    const shade=THREE.MathUtils.clamp(.72+(elevation+2.8)*.055+grain*.045,.48,1.12);
+    const i=(py*w+px)*4;
+    const river=Math.abs(wx-10)<11 && Math.abs(wz+35)<6.5;
+    let r,g,b;
+    if(river){ r=37;g=112+Math.round(18*shade);b=139+Math.round(24*shade); }
+    else if(canopy>.43){ r=35+Math.round(23*shade);g=67+Math.round(39*shade);b=34+Math.round(14*shade); }
+    else { r=83+Math.round(23*shade);g=91+Math.round(23*shade);b=52+Math.round(13*shade); }
+    // Fine terrain grain and subtle elevation relief.
+    const relief=Math.round((elevation+2.5)*3+grain*5);
+    data[i]=THREE.MathUtils.clamp(r+relief,0,255);
+    data[i+1]=THREE.MathUtils.clamp(g+relief,0,255);
+    data[i+2]=THREE.MathUtils.clamp(b+relief,0,255);
+    data[i+3]=255;
+  }
+  mapCtx.putImageData(image,0,0);
+  // Contour traces and subtle map frame.
+  mapCtx.save();
+  mapCtx.globalAlpha=.22;mapCtx.strokeStyle="#d4d8a0";mapCtx.lineWidth=.55;
+  for(let k=0;k<7;k++){
+    const y=12+k*23;mapCtx.beginPath();mapCtx.moveTo(0,y);
+    mapCtx.bezierCurveTo(58,y-13,92,y+13,145,y-2);
+    mapCtx.stroke();
+  }
+  mapCtx.restore();
+  // Compass rose.
+  mapCtx.save();mapCtx.translate(222,15);mapCtx.fillStyle="#e9f1d9";
+  mapCtx.font="bold 8px sans-serif";mapCtx.textAlign="center";mapCtx.fillText("N",0,-7);
+  mapCtx.beginPath();mapCtx.moveTo(0,-4);mapCtx.lineTo(-3,3);mapCtx.lineTo(0,1);mapCtx.lineTo(3,3);mapCtx.closePath();mapCtx.fill();
+  mapCtx.restore();
+  // Player marker follows the live world coordinates and facing direction.
+  const mx=(state.x+110)/220*w,my=(state.z+110)/220*h;
+  mapCtx.save();mapCtx.translate(mx,my);mapCtx.rotate(state.yaw);
+  mapCtx.shadowColor="#e9ffb0";mapCtx.shadowBlur=7;
+  mapCtx.fillStyle="#f2ffbf";mapCtx.strokeStyle="#152719";mapCtx.lineWidth=1.5;
+  mapCtx.beginPath();mapCtx.moveTo(0,-6);mapCtx.lineTo(4,5);mapCtx.lineTo(0,3);mapCtx.lineTo(-4,5);mapCtx.closePath();mapCtx.fill();mapCtx.stroke();
+  mapCtx.restore();
+  // Scale and live coordinate readout.
+  mapCtx.fillStyle="rgba(5,15,9,.72)";mapCtx.fillRect(5,143,66,12);
+  mapCtx.fillStyle="#e5efd9";mapCtx.font="7px monospace";
+  mapCtx.fillText("X "+state.x.toFixed(0)+"  Z "+state.z.toFixed(0),9,152);
+}
 let joyX = 0, joyY = 0, dragging = false, lastX = 0, lookPitch = 0;
 const joystick = document.querySelector("#joystick");
 const stick = document.querySelector("#stick");
@@ -1099,7 +1149,10 @@ function animate(){
   for(const item of animatedTrees){item.tree.rotation.z=Math.sin(clock.elapsedTime*0.75+item.phase)*item.sway;item.tree.rotation.x=Math.cos(clock.elapsedTime*0.58+item.phase)*item.sway*0.55;}
   for(let i=0;i<birds.length;i++){const b=birds[i],u=b.userData,a=clock.elapsedTime*u.speed+u.phase;b.position.set(state.x+Math.cos(a)*u.radius,u.height+Math.sin(a*2)*1.4,state.z+Math.sin(a)*u.radius);b.rotation.y=-a+Math.PI/2;u.left.rotation.z=Math.sin(clock.elapsedTime*12+u.phase)*0.65;u.right.rotation.z=-Math.sin(clock.elapsedTime*12+u.phase)*0.65;}
   for(const b of butterflies){const u=b.userData,a=clock.elapsedTime*0.55+u.phase;b.position.set(state.x+Math.cos(a)*u.radius,u.height+Math.sin(a*2)*0.45,state.z+Math.sin(a)*u.radius);b.rotation.y=-a; b.scale.y=0.75+Math.abs(Math.sin(clock.elapsedTime*10+u.phase))*0.5;}
-  if(mapCtx){ mapCtx.clearRect(0,0,240,160); mapCtx.fillStyle="#17271a"; mapCtx.fillRect(0,0,240,160); mapCtx.fillStyle="#368eaa"; mapCtx.fillRect(145,0,22,160); mapCtx.fillStyle="#c8e5a2"; mapCtx.beginPath(); mapCtx.arc(120+state.x,80+state.z,4,0,Math.PI*2); mapCtx.fill(); }
+  if(mapCtx && clock.elapsedTime-mapLastDraw>0.18){
+    mapLastDraw=clock.elapsedTime;
+    drawWorldMap();
+  }
   renderer.render(scene,camera);
 }
 animate();
