@@ -228,7 +228,7 @@ function animate(){
     const eye=new THREE.Vector3(state.x,heightAt(state.x,state.z)+1.62,state.z);
     camera.position.lerp(eye,1-Math.exp(-12*dt));
     camera.rotation.order="YXZ";
-    camera.rotation.set(0,state.yaw,0);
+    camera.rotation.set(0,Math.PI+state.yaw,0);
     viewModel.position.set(0,0,0);
     viewModel.rotation.set(Math.sin(clock.elapsedTime*2)*0.008,0,0);
     leftViewArm.rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.045:0;
