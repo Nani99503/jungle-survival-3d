@@ -341,6 +341,45 @@ for(let i=0;i<24;i++){
 }
 function randSafe(i){return ((i*37+13)%97)/97;}
 
+// Separate forest pond: a small still-water habitat, independent from the existing river.
+const pondX=-36, pondZ=24, pondY=heightAt(pondX,pondZ)-0.22;
+const pondBedGeo=new THREE.CircleGeometry(5.9,72);pondBedGeo.scale(1,0.72,1);
+const pondBed=new THREE.Mesh(pondBedGeo,new THREE.MeshStandardMaterial({color:0x263d32,roughness:0.96}));
+pondBed.rotation.x=-Math.PI/2;pondBed.position.set(pondX,pondY-0.42,pondZ);scene.add(pondBed);
+const pondWaterGeo=new THREE.CircleGeometry(5.55,96);pondWaterGeo.scale(1,0.72,1);
+const pondWaterMat=new THREE.MeshPhysicalMaterial({color:0x477f79,roughness:0.19,metalness:0,ior:1.333,transmission:0.12,thickness:0.55,clearcoat:0.85,clearcoatRoughness:0.14,transparent:true,opacity:0.88,depthWrite:false});
+const pondWater=new THREE.Mesh(pondWaterGeo,pondWaterMat);pondWater.rotation.x=-Math.PI/2;pondWater.position.set(pondX,pondY,pondZ);pondWater.renderOrder=1;scene.add(pondWater);
+const pondShoreMat=new THREE.MeshPhysicalMaterial({color:0x6c6850,roughness:0.94});
+const pondStoneMat=new THREE.MeshPhysicalMaterial({color:0x77796b,roughness:0.86,clearcoat:0.08});
+for(let i=0;i<34;i++){
+ const a=(i/34)*Math.PI*2+(rand()-.5)*0.16,radius=5.45+rand()*.95;
+ const x=pondX+Math.cos(a)*radius,z=pondZ+Math.sin(a)*radius*0.72,size=0.12+rand()*.34;
+ const stone=new THREE.Mesh(new THREE.IcosahedronGeometry(size,2),i%3===0?pondShoreMat:pondStoneMat);
+ stone.position.set(x,heightAt(x,z)+0.04,z);stone.scale.set(1.25,0.48+rand()*.35,0.85);
+ stone.rotation.set(rand()*0.25,rand()*Math.PI,rand()*0.2);stone.castShadow=true;stone.receiveShadow=true;scene.add(stone);
+}
+const lilyMat=new THREE.MeshStandardMaterial({color:0x416b3d,roughness:0.82,side:THREE.DoubleSide});
+const lilyVeinMat=new THREE.MeshStandardMaterial({color:0x91a66a,roughness:0.9});
+for(let i=0;i<7;i++){
+ const a=rand()*Math.PI*2,r=1.1+rand()*3.1;
+ const pad=new THREE.Mesh(new THREE.CircleGeometry(0.28+rand()*0.2,12,0.18,Math.PI*1.82),lilyMat);
+ pad.rotation.x=-Math.PI/2;pad.rotation.z=rand()*Math.PI;pad.position.set(pondX+Math.cos(a)*r,pondY+0.025,pondZ+Math.sin(a)*r*0.72);pad.scale.set(1.25,0.8,1);scene.add(pad);
+ const vein=new THREE.Mesh(new THREE.CylinderGeometry(0.008,0.008,0.17,5),lilyVeinMat);
+ vein.position.copy(pad.position).add(new THREE.Vector3(0,0.012,0));vein.rotation.z=Math.PI/2;scene.add(vein);
+}
+const reedMat=new THREE.MeshStandardMaterial({color:0x66713b,roughness:0.9});
+const reedHeadMat=new THREE.MeshStandardMaterial({color:0x79583a,roughness:1});
+for(let i=0;i<38;i++){
+ const a=rand()*Math.PI*2,r=5.45+rand()*0.85,x=pondX+Math.cos(a)*r,z=pondZ+Math.sin(a)*r*0.72,y=heightAt(x,z),h=0.55+rand()*0.95;
+ const reed=new THREE.Mesh(new THREE.CylinderGeometry(0.018,0.035,h,6),reedMat);reed.position.set(x,y+h*0.5,z);reed.rotation.z=(rand()-.5)*0.18;scene.add(reed);
+ if(i%3===0){const head=new THREE.Mesh(new THREE.CapsuleGeometry(0.045,0.2,3,6),reedHeadMat);head.position.set(x,y+h+0.08,z);scene.add(head);}
+}
+const pondRipples=[];
+for(let i=0;i<3;i++){
+ const ring=new THREE.Mesh(new THREE.RingGeometry(0.18,0.22,48),new THREE.MeshBasicMaterial({color:0xb5d5c6,transparent:true,opacity:0.22,depthWrite:false}));
+ ring.rotation.x=-Math.PI/2;ring.position.set(pondX+(i-1)*1.25,pondY+0.035,pondZ+(i%2?0.7:-0.65));ring.userData.phase=i*0.34;scene.add(ring);pondRipples.push(ring);
+}
+
 // Irregular tapered trunk with subtle natural bends and surface variation.
 const trunkGeo = new THREE.CylinderGeometry(0.22, 0.52, 4.8, 40, 22);
 {
@@ -1375,6 +1414,7 @@ function animate(){
   sunRays.forEach((ray,i)=>{ray.material.opacity=.022+.012*Math.sin(t*.35+i*1.7);ray.rotation.y=Math.sin(t*.12+i)*.08;});
   if(!state.moving){chest.scale.y=1+Math.sin(t*1.7)*.012;faceGroup.rotation.y=Math.sin(t*.42)*.035;}
   water.position.y = 0.18 + Math.sin(clock.elapsedTime*0.8)*0.018;
+  pondRipples.forEach(ring=>{const phase=(t*0.22+ring.userData.phase)%1,scale=0.45+phase*3.2;ring.scale.set(scale,scale,1);ring.material.opacity=(1-phase)*0.2;});
   waterRefraction.position.y = water.position.y + 0.015;
   const waterPos=waterGeometry.attributes.position;
   for(let i=0;i<waterPos.count;i++){
