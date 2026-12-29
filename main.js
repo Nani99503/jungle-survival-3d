@@ -104,27 +104,41 @@ const viewHeight = mount.clientHeight || innerHeight;
 const camera = new THREE.PerspectiveCamera(70, viewWidth / viewHeight, 0.1, 500);
 camera.position.set(0, 1.7, 8);
 const isMobileDevice = matchMedia("(max-width: 900px), (pointer: coarse)").matches;
-const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-const renderPixelRatio = () => Math.min(devicePixelRatio || 1, 1.35);
+const renderer = new THREE.WebGLRenderer({
+  antialias: !isMobileDevice,
+  powerPreference: "high-performance",
+  alpha: false,
+  stencil: false,
+  depth: true
+});
+// Adaptive resolution keeps the scene sharp without overwhelming mid-range phones.
+const maxRenderPixelRatio = isMobileDevice ? 1.15 : 1.6;
+let activeRenderPixelRatio = Math.min(devicePixelRatio || 1, maxRenderPixelRatio);
+const renderPixelRatio = () => activeRenderPixelRatio;
 renderer.setPixelRatio(renderPixelRatio());
 renderer.setSize(viewWidth, viewHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = isMobileDevice ? 1.08 : 1.12;
+renderer.useLegacyLights = false;
+renderer.domElement.setAttribute("aria-label", "3D jungle game view");
+renderer.domElement.style.touchAction = "none";
 mount.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xcfe6d0, 0x283322, 1.65));
 const sun = new THREE.DirectionalLight(0xffedc6, 2.2);
 sun.position.set(-35, 65, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1536, 1536);
+sun.shadow.mapSize.set(isMobileDevice ? 1024 : 2048, isMobileDevice ? 1024 : 2048);
 sun.shadow.camera.left = -45; sun.shadow.camera.right = 45;
 sun.shadow.camera.top = 45; sun.shadow.camera.bottom = -45;
-sun.shadow.bias = -0.00025;
-sun.shadow.normalBias = 0.025;
-sun.shadow.radius = 4;
+sun.shadow.camera.near = 0.5;
+sun.shadow.camera.far = 150;
+sun.shadow.bias = -0.00022;
+sun.shadow.normalBias = 0.035;
+sun.shadow.radius = isMobileDevice ? 3 : 5;
 scene.add(sun);
 
 // Cinematic canopy light shafts. These soft additive cones suggest sunlight
@@ -2022,6 +2036,61 @@ function drawMiniMap() {
   mapCtx.restore();
 }
 
+// PBR finishing pass: keep procedural materials physically plausible and
+// let rain leave a subtle wet sheen on the forest floor and foliage.
+const pbrMaterials = [];
+scene.traverse(object => {
+  if (!object.isMesh || !object.material) return;
+  const materials = Array.isArray(object.material) ? object.material : [object.material];
+  for (const material of materials) {
+    if (material && (material.isMeshStandardMaterial || material.isMeshPhysicalMaterial)) {
+      pbrMaterials.push(material);
+      material.needsUpdate = true;
+    }
+  }
+});
+const originalRoughness = new Map();
+for (const material of pbrMaterials) originalRoughness.set(material, material.roughness);
+let currentWetness = 0;
+let wetnessUpdateAt = 0;
+function updateForestWetness(target, dt, elapsed) {
+  currentWetness = THREE.MathUtils.damp(currentWetness, target, 1.15, dt);
+  if (elapsed < wetnessUpdateAt) return;
+  wetnessUpdateAt = elapsed + 0.35;
+  for (const material of pbrMaterials) {
+    const base = originalRoughness.get(material);
+    if (typeof base !== "number") continue;
+    // Only slightly lower roughness; avoid a plastic-looking wet forest.
+    material.roughness = THREE.MathUtils.lerp(base, Math.max(0.48, base - 0.22), currentWetness);
+  }
+}
+
+// Detect sustained frame pressure and lower render resolution gradually.
+// The game keeps its existing 45 FPS cap and automatically recovers quality.
+let performanceSample = 0;
+let performanceSamples = 0;
+let qualityCheckAt = 0;
+function adaptRenderQuality(frameSeconds, elapsed) {
+  performanceSample += frameSeconds;
+  performanceSamples++;
+  if (elapsed < qualityCheckAt || performanceSamples < 45) return;
+  const average = performanceSample / performanceSamples;
+  performanceSample = 0;
+  performanceSamples = 0;
+  qualityCheckAt = elapsed + 2.5;
+  const minimum = isMobileDevice ? 0.72 : 0.9;
+  let next = activeRenderPixelRatio;
+  if (average > 0.031 && next > minimum) next = Math.max(minimum, next - 0.1);
+  else if (average < 0.022 && next < Math.min(devicePixelRatio || 1, maxRenderPixelRatio)) {
+    next = Math.min(devicePixelRatio || 1, maxRenderPixelRatio, next + 0.05);
+  }
+  if (Math.abs(next - activeRenderPixelRatio) > 0.01) {
+    activeRenderPixelRatio = next;
+    renderer.setPixelRatio(activeRenderPixelRatio);
+    renderer.setSize(mount.clientWidth || innerWidth, mount.clientHeight || innerHeight, false);
+  }
+}
+
 const clock = new THREE.Clock();
 let lastMapDraw = -1;
 let lastFrameTime = 0;
@@ -2095,6 +2164,7 @@ function animate(now = 0) {
     ring.material.opacity = 0.24 * (1 - pulse);
   }
   const weatherMode = weatherModes[weatherModeIndex];
+  updateForestWetness(weatherMode === "STORM" ? 1 : weatherMode === "RAIN" ? 0.68 : 0, dt, elapsed);
   windStrength = weatherMode==="STORM" ? 2.15 : weatherMode==="RAIN" ? 1.42 : 1.0;
   weatherRain.position.set(player.x, terrainHeight(player.x,player.z)+1.0, player.z);
   weatherRainMaterial.uniforms.uTime.value = elapsed;
@@ -2179,5 +2249,6 @@ setTimeout(()=>loading?.remove(),1600);
 addEventListener("resize",()=>{
   const w=mount.clientWidth||innerWidth, h=mount.clientHeight||innerHeight;
   camera.aspect=w/h;camera.updateProjectionMatrix();
-  renderer.setSize(w,h);renderer.setPixelRatio(renderPixelRatio());
+  activeRenderPixelRatio = Math.min(devicePixelRatio || 1, maxRenderPixelRatio, activeRenderPixelRatio);
+  renderer.setPixelRatio(renderPixelRatio());renderer.setSize(w,h);
 });
