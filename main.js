@@ -2348,15 +2348,21 @@ function animate(now = 0) {
   const gait = elapsed * gaitSpeed;
   const airborne = jumpHeight > 0.12;
   const stride = moveAmount > 0.08 && !airborne ? Math.sin(gait) * (running ? 0.72 : 0.48) : 0;
+  // Add a small alternating knee/hip response and lateral weight transfer to the gait.
   playerVisual.userData.legs.forEach((leg, index) => {
     const phase = index === 0 ? 0 : Math.PI;
+    const legCycle = gait + phase;
+    const swing = Math.sin(legCycle);
     const target = airborne ? -0.42 + index * 0.12 : stride * Math.cos(phase);
-    leg.rotation.x = THREE.MathUtils.damp(leg.rotation.x,target,14,dt);
+    const kneeFlex = !airborne && moveAmount > 0.08 ? Math.max(0, swing) * (running ? 0.20 : 0.11) : 0;
+    leg.rotation.x = THREE.MathUtils.damp(leg.rotation.x,target + kneeFlex,14,dt);
+    leg.rotation.z = THREE.MathUtils.damp(leg.rotation.z,moveAmount > 0.08 && !airborne ? Math.sin(legCycle) * 0.025 : 0,9,dt);
   });
   armPivots.forEach((arm, index) => {
     const phase = index === 0 ? Math.PI : 0;
     const target = airborne ? (index === 0 ? -0.42 : -0.62) : (moveAmount > 0.08 ? stride * Math.cos(phase) * 0.82 : Math.sin(elapsed * 1.4 + index) * 0.025);
     arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x,target,12,dt);
+    arm.rotation.z = THREE.MathUtils.damp(arm.rotation.z,moveAmount > 0.08 ? Math.sin(gait + phase) * 0.035 : 0,8,dt);
   });
   // Elbow follow-through adds a second motion layer to the arm swing.
   forearmPivots.forEach((forearm,index) => {
@@ -2371,11 +2377,12 @@ function animate(now = 0) {
   characterRoot.rotation.z = moveAmount > 0.08 && !airborne ? Math.sin(gait * 2) * 0.025 : 0;
   // Subtle breathing and weight-shift keep the explorer alive while standing still.
   const idleBreath = Math.sin(elapsed * 1.65) * 0.006;
-  characterRoot.scale.y = 1 + idleBreath;
-  characterRoot.position.y = Math.sin(elapsed * 1.65) * 0.012;
+  const gaitBounce = moveAmount > 0.08 && !airborne ? Math.abs(Math.sin(gait * 2)) * (running ? 0.028 : 0.014) : 0;
+  characterRoot.scale.y = 1 + idleBreath - gaitBounce * 0.18;
+  characterRoot.position.y = Math.sin(elapsed * 1.65) * 0.012 + gaitBounce;
   characterRoot.rotation.x = THREE.MathUtils.damp(
     characterRoot.rotation.x,
-    moveAmount > 0.08 ? Math.sin(gait) * 0.018 : Math.sin(elapsed * 0.72) * 0.012,
+    moveAmount > 0.08 ? (running ? 0.055 : 0.028) + Math.sin(gait) * 0.018 : Math.sin(elapsed * 0.72) * 0.012,
     4.5,
     dt
   );
