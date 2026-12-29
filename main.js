@@ -1288,6 +1288,51 @@ dampStones.castShadow = true;
 scene.add(dampStones);
 lichenMeshes.forEach((mesh, i) => { mesh.count = lichenCounts[i]; scene.add(mesh); });
 
+// Extra micro-detail pass: gravel clusters and low moss cushions add scale to
+// nearby ground. Instancing keeps the added draw calls low on Android devices.
+const gravelGeo = new THREE.DodecahedronGeometry(0.11, 1);
+const gravelMats = [0x77766b,0x5d655d,0x958b78].map(color =>
+  new THREE.MeshStandardMaterial({color,roughness:0.94})
+);
+const gravelMeshes = gravelMats.map(mat => new THREE.InstancedMesh(gravelGeo,mat,260));
+const gravelCounts = [0,0,0];
+const groundMossGeo = new THREE.SphereGeometry(1,9,6);
+const groundMossMat = new THREE.MeshStandardMaterial({color:0x405b2d,roughness:1});
+const groundMoss = new THREE.InstancedMesh(groundMossGeo,groundMossMat,190);
+let groundMossCount = 0;
+for(let cluster=0;cluster<145;cluster++){
+  const a=random()*Math.PI*2;
+  const radius=5+Math.sqrt(random())*54;
+  const cx=Math.cos(a)*radius, cz=Math.sin(a)*radius;
+  const members=2+Math.floor(random()*5);
+  for(let j=0;j<members;j++){
+    const x=cx+(random()-0.5)*1.35;
+    const z=cz+(random()-0.5)*1.35;
+    if(Math.abs(x)<4&&z<9&&z>-19) continue;
+    const y=terrainHeight(x,z);
+    const tone=Math.floor(random()*gravelMeshes.length);
+    const index=gravelCounts[tone]++;
+    if(index<260){
+      const size=0.45+random()*1.15;
+      groundDetailDummy.position.set(x,y+0.035,z);
+      groundDetailDummy.rotation.set(random()*0.25,random()*Math.PI,random()*0.2);
+      groundDetailDummy.scale.set(size,0.45+random()*0.45,size*(0.7+random()*0.5));
+      groundDetailDummy.updateMatrix();
+      gravelMeshes[tone].setMatrixAt(index,groundDetailDummy.matrix);
+    }
+    if(random()>0.62&&groundMossCount<190){
+      groundDetailDummy.position.set(x+(random()-0.5)*0.35,y+0.045,z+(random()-0.5)*0.35);
+      groundDetailDummy.rotation.set(0,random()*Math.PI,0);
+      groundDetailDummy.scale.set(0.22+random()*0.38,0.035+random()*0.025,0.16+random()*0.3);
+      groundDetailDummy.updateMatrix();
+      groundMoss.setMatrixAt(groundMossCount++,groundDetailDummy.matrix);
+    }
+  }
+}
+gravelMeshes.forEach((mesh,i)=>{mesh.count=gravelCounts[i];mesh.receiveShadow=true;scene.add(mesh);});
+groundMoss.count=groundMossCount;
+scene.add(groundMoss);
+
 // A winding forest stream adds a landmark and depth without external assets.
 const streamPoints = [
   new THREE.Vector3(15, 0, -72),
