@@ -372,7 +372,8 @@ survivorLoader.load(
     const walk = choose(["walk","walking","locomotion"]);
     const run = choose(["run","sprint","jog"]);
     const idle = choose(["idle","stand","breath"]);
-    // A static GLB has no locomotion. Keep the animated procedural rig visible instead.
+    // Only use the external model when it contains a usable locomotion animation.
+    // Otherwise keep the rounded, detailed built-in survivor visible.
     if (walk || run) {
       player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
       survivorAssetRoot.visible = true;
@@ -390,7 +391,7 @@ survivorLoader.load(
       survivorAssetRoot.visible = false;
       player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = true; });
       survivorModelReady = false;
-      if (hint) hint.textContent = "PROCEDURAL WALK CYCLE ENABLED · DRAG TO LOOK · PAD TO MOVE";
+      if (hint) hint.textContent = "DETAILED PROCEDURAL SURVIVOR · DRAG TO LOOK · PAD TO MOVE";
     }
   },
   undefined,
