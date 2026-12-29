@@ -2,9 +2,15 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#101b13">
+  <meta name="description" content="Explore a living 3D wilderness in Jungle Survival 3D. Navigate the forest, discover the river and survive changing weather.">
+  <meta name="color-scheme" content="dark">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <title>Jungle Survival 3D</title>
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
     {
@@ -15,33 +21,62 @@
   </script>
 </head>
 <body>
-  <div class="rotate-overlay" id="rotateOverlay"><div class="rotate-icon">↻</div><strong>JUNGLE SURVIVAL 3D</strong><span id="rotateMessage">Switch to landscape for the full 16:9 experience.</span><button id="playLandscape" type="button">PLAY GAME</button><small>If automatic rotation is unavailable, turn your phone sideways.</small></div>
-  <main id="game">
-    <div id="scene"></div>
+  <div class="rotate-overlay" id="rotateOverlay" role="dialog" aria-modal="true" aria-labelledby="rotateTitle">
+    <div class="rotate-icon" aria-hidden="true">↻</div>
+    <strong id="rotateTitle">JUNGLE SURVIVAL 3D</strong>
+    <span id="rotateMessage">Switch to landscape for the full 16:9 experience.</span>
+    <button id="playLandscape" type="button">PLAY GAME</button>
+    <small>If automatic rotation is unavailable, turn your phone sideways.</small>
+  </div>
+
+  <main id="game" aria-label="Jungle Survival 3D game">
+    <div id="scene" aria-label="Interactive 3D jungle environment"></div>
+
     <header class="topbar">
-      <div class="brand"><span class="brand-mark">◆</span><span>WILD<span class="brand-light">LAND</span></span></div>
-      <div class="status"><span class="status-dot"></span> SURVIVAL MODE</div>
+      <div class="brand" aria-label="Wildland">
+        <span class="brand-mark" aria-hidden="true">◆</span>
+        <span>WILD<span class="brand-light">LAND</span></span>
+      </div>
+      <div class="status" role="status" aria-live="polite">
+        <span class="status-dot" aria-hidden="true"></span> SURVIVAL MODE
+      </div>
     </header>
+
     <aside class="map-panel" aria-label="Live forest map">
-      <div class="map-heading"><span>FOREST MAP</span><span class="map-legend"><i></i> RIVER</span></div>
+      <div class="map-heading"><span>FOREST MAP</span><span class="map-legend"><i aria-hidden="true"></i> RIVER</span></div>
       <canvas id="miniMap" width="240" height="160" aria-label="Map showing player position, forest and river"></canvas>
     </aside>
-    <section class="mission">
+
+    <section class="mission" aria-label="Current mission">
       <div class="eyebrow">DAY 01 · 07:30 AM</div>
       <h1>THE WILD<br><em>AWAITS.</em></h1>
       <p>Explore the forest. Find your way.</p>
     </section>
+
     <section class="vitals" aria-label="Player status">
       <div class="vital"><span>HEALTH</span><div class="bar"><i class="health-fill"></i></div><b>100</b></div>
       <div class="vital"><span>ENERGY</span><div class="bar"><i class="energy-fill"></i></div><b>100</b></div>
       <div class="vital"><span>WATER</span><div class="bar"><i class="water-fill"></i></div><b>100</b></div>
     </section>
-    <div class="hint" id="hint">DRAG TO LOOK · USE THE PAD TO MOVE</div>
-    <div class="joystick" id="joystick"><div class="stick" id="stick"></div></div>
-    <div class="actions"><button id="runButton" aria-label="Run">RUN</button><button id="jumpButton" aria-label="Jump">JUMP</button><button id="actionButton" aria-label="Interact">ACT</button><button id="gearButton" aria-label="Toggle flashlight">GEAR</button><button id="weatherButton" aria-label="Change weather">SKY: CLEAR</button></div>
+
+    <div class="hint" id="hint" role="status" aria-live="polite">DRAG TO LOOK · USE THE PAD TO MOVE</div>
+
+    <div class="joystick" id="joystick" role="group" aria-label="Movement joystick">
+      <div class="stick" id="stick"></div>
+    </div>
+
+    <div class="actions" role="group" aria-label="Game actions">
+      <button id="runButton" type="button" aria-label="Toggle running">RUN</button>
+      <button id="jumpButton" type="button" aria-label="Jump">JUMP</button>
+      <button id="actionButton" type="button" aria-label="Interact">ACT</button>
+      <button id="gearButton" type="button" aria-label="Toggle flashlight">GEAR</button>
+      <button id="weatherButton" type="button" aria-label="Change weather">SKY: CLEAR</button>
+    </div>
+
     <div class="crosshair" aria-hidden="true">+</div>
-    <div class="loading" id="loading">GENERATING FOREST<span>...</span></div>
+    <div class="loading" id="loading" role="status" aria-live="polite">GENERATING FOREST<span>...</span></div>
   </main>
+
   <script type="module" src="./main.js"></script>
 </body>
 </html>
