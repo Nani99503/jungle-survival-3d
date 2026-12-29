@@ -1826,6 +1826,11 @@ for(const side of [-1,1]){
 characterSphere(characterRoot,skinLightMat,[0,1.574,-0.209],[0.055,0.018,0.012]);
 characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.009,0.009),seamMat,[0,1.572,-0.22]);
 characterSphere(characterRoot,skinMat,[0,1.552,-0.198],[0.058,0.018,0.018]);
+// Subtle cheek and jaw shaping softens the transition from face to neck.
+for(const side of [-1,1]){
+  characterSphere(characterRoot,skinLightMat,[side*0.135,1.605,-0.145],[0.048,0.052,0.038]);
+  characterSphere(characterRoot,skinMat,[side*0.105,1.565,-0.135],[0.052,0.043,0.042]);
+}
 // More natural chest, ribcage and abdomen silhouette beneath layered field clothing.
 characterSphere(characterRoot,shirtMat,[-0.105,1.285,-0.132],[0.105,0.155,0.072]);
 characterSphere(characterRoot,shirtMat,[0.105,1.285,-0.132],[0.105,0.155,0.072]);
@@ -1877,6 +1882,9 @@ for(const side of [-1,1]){
     const fx=-0.045+finger*0.03;
     characterSphere(forearm,skinLightMat,[fx,-0.294,-0.038],[0.013,0.018,0.012]);
     characterSphere(forearm,skinMat,[fx,-0.318,-0.037],[0.010,0.014,0.010]);
+    // Fine finger crease and nail details improve the hand silhouette at close range.
+    characterPart(forearm,new THREE.BoxGeometry(0.012,0.003,0.003),seamMat,[fx,-0.307,-0.050]);
+    characterSphere(forearm,skinLightMat,[fx,-0.329,-0.043],[0.006,0.004,0.003]);
   }
   const thumb=characterCapsule(forearm,skinMat,[side*0.075,-0.265,-0.02],0.018,0.065);
   thumb.rotation.z=side*0.72;
