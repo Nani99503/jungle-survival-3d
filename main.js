@@ -2100,10 +2100,16 @@ addEventListener("keydown",e=>{if(e.key.toLowerCase()==="e") interact();});
 
 // Jump uses a small physics arc; the camera follows the offset every animation frame.
 let jumpHeight=0, jumpVelocity=0;
+let previousJumpHeight=0;
+let landingPulse=0;
 const jumpButton=document.querySelector("#jumpButton");
 jumpButton.addEventListener("pointerdown",e=>{
   e.preventDefault();
-  if(jumpHeight<=0.001){jumpVelocity=6.2;}
+  if(jumpHeight<=0.001){
+    // Brief crouch/anticipation before take-off makes the jump feel less mechanical.
+    characterRoot.userData.jumpAnticipation=1;
+    jumpVelocity=6.2;
+  }
 });
 
 let lookPointer=null,lastX=0,lastY=0;
@@ -2339,7 +2345,11 @@ function animate(now = 0) {
   const terrainY=terrainHeight(player.x, player.z) + 0.1;
   jumpVelocity-=16*dt;
   jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
+  const landedThisFrame=previousJumpHeight>0.08&&jumpHeight===0;
   if(jumpHeight===0) jumpVelocity=0;
+  if(landedThisFrame) landingPulse=1;
+  landingPulse=Math.max(0,landingPulse-dt*3.8);
+  previousJumpHeight=jumpHeight;
   // Keep the visible avatar grounded to the same movement and jump physics as the HUD controls.
   playerVisual.position.set(player.x, terrainY + jumpHeight, player.z);
   playerVisual.rotation.y = player.yaw;
@@ -2347,6 +2357,9 @@ function animate(now = 0) {
   const gaitSpeed = running ? 12.5 : 8.2;
   const gait = elapsed * gaitSpeed;
   const airborne = jumpHeight > 0.12;
+  const jumpBlend=THREE.MathUtils.clamp(jumpHeight/0.9,0,1);
+  const anticipation=characterRoot.userData.jumpAnticipation||0;
+  characterRoot.userData.jumpAnticipation=Math.max(0,anticipation-dt*5.5);
   const stride = moveAmount > 0.08 && !airborne ? Math.sin(gait) * (running ? 0.72 : 0.48) : 0;
   // Add a small alternating knee/hip response and lateral weight transfer to the gait.
   playerVisual.userData.legs.forEach((leg, index) => {
@@ -2378,14 +2391,21 @@ function animate(now = 0) {
   // Subtle breathing and weight-shift keep the explorer alive while standing still.
   const idleBreath = Math.sin(elapsed * 1.65) * 0.006;
   const gaitBounce = moveAmount > 0.08 && !airborne ? Math.abs(Math.sin(gait * 2)) * (running ? 0.028 : 0.014) : 0;
-  characterRoot.scale.y = 1 + idleBreath - gaitBounce * 0.18;
-  characterRoot.position.y = Math.sin(elapsed * 1.65) * 0.012 + gaitBounce;
+  const landingCrouch=landingPulse*0.105;
+  const takeoffCrouch=anticipation*0.075;
+  characterRoot.scale.y = 1 + idleBreath - gaitBounce * 0.18 - landingCrouch*0.55 - takeoffCrouch;
+  characterRoot.position.y = Math.sin(elapsed * 1.65) * 0.012 + gaitBounce - landingCrouch + takeoffCrouch*0.35;
   characterRoot.rotation.x = THREE.MathUtils.damp(
     characterRoot.rotation.x,
     moveAmount > 0.08 ? (running ? 0.055 : 0.028) + Math.sin(gait) * 0.018 : Math.sin(elapsed * 0.72) * 0.012,
     4.5,
     dt
   );
+  // Arms tuck slightly in flight and release smoothly as the explorer lands.
+  forearmPivots.forEach((forearm,index)=>{
+    const flightCurl=jumpBlend*0.20+landingPulse*0.10;
+    forearm.rotation.x=THREE.MathUtils.damp(forearm.rotation.x,forearm.rotation.x-flightCurl*0.18,7,dt);
+  });
   const cameraTarget = new THREE.Vector3(player.x, terrainY + 1.38 + jumpHeight * 0.72, player.z);
   const cameraDistance = 5.8;
   const cameraHeight = 2.55 + Math.sin(player.pitch) * 2.1;
