@@ -1593,8 +1593,26 @@ for(let i=0;i<128;i+=4){fabricCtx.beginPath();fabricCtx.moveTo(i,0);fabricCtx.li
 const fabricTexture = new THREE.CanvasTexture(fabricCanvas);
 fabricTexture.wrapS=fabricTexture.wrapT=THREE.RepeatWrapping;
 fabricTexture.repeat.set(2,3); fabricTexture.colorSpace=THREE.SRGBColorSpace;
-const skinMat = new THREE.MeshPhysicalMaterial({color:0xb9825d,roughness:0.72,clearcoat:0.08,clearcoatRoughness:0.82});
-const skinLightMat = new THREE.MeshPhysicalMaterial({color:0xc99570,roughness:0.76,clearcoat:0.06});
+// High-resolution subtle skin microtexture: fine pores and natural tonal variation.
+const skinCanvas=document.createElement("canvas");
+skinCanvas.width=256; skinCanvas.height=256;
+const skinCtx=skinCanvas.getContext("2d");
+const skinPixels=skinCtx.createImageData(256,256);
+for(let i=0;i<skinPixels.data.length;i+=4){
+  const n=112+Math.floor(random()*32);
+  skinPixels.data[i]=n; skinPixels.data[i+1]=n; skinPixels.data[i+2]=n; skinPixels.data[i+3]=255;
+}
+skinCtx.putImageData(skinPixels,0,0);
+for(let i=0;i<900;i++){
+  const x=random()*256,y=random()*256,r=0.35+random()*0.85;
+  skinCtx.fillStyle="rgba(35,25,18,"+(0.025+random()*0.035)+")";
+  skinCtx.beginPath(); skinCtx.arc(x,y,r,0,Math.PI*2); skinCtx.fill();
+}
+const skinTexture=new THREE.CanvasTexture(skinCanvas);
+skinTexture.wrapS=skinTexture.wrapT=THREE.RepeatWrapping;
+skinTexture.repeat.set(2,2); skinTexture.colorSpace=THREE.SRGBColorSpace;
+const skinMat = new THREE.MeshPhysicalMaterial({color:0xb9825d,map:skinTexture,bumpMap:skinTexture,bumpScale:0.012,roughness:0.76,clearcoat:0.035,clearcoatRoughness:0.88});
+const skinLightMat = new THREE.MeshPhysicalMaterial({color:0xc99570,map:skinTexture,bumpMap:skinTexture,bumpScale:0.009,roughness:0.78,clearcoat:0.025});
 const shirtMat = new THREE.MeshPhysicalMaterial({color:0x536747,map:fabricTexture,roughness:0.94,bumpMap:fabricTexture,bumpScale:0.018});
 const shirtDarkMat = new THREE.MeshStandardMaterial({color:0x354a35,roughness:0.96,map:fabricTexture});
 const trouserMat = new THREE.MeshPhysicalMaterial({color:0x393f32,map:fabricTexture,roughness:0.97,bumpMap:fabricTexture,bumpScale:0.022});
@@ -1615,10 +1633,14 @@ function characterPart(parent,geometry,material,position,scale){
   mesh.castShadow=true; mesh.receiveShadow=true; parent.add(mesh); return mesh;
 }
 function characterCapsule(parent,material,position,radius,length,scale=[1,1,1]){
-  return characterPart(parent,new THREE.CapsuleGeometry(radius,length,12,32),material,position,scale);
+  const geometry=new THREE.CapsuleGeometry(radius,length,20,48);
+  geometry.computeVertexNormals();
+  return characterPart(parent,geometry,material,position,scale);
 }
 function characterSphere(parent,material,position,scale){
-  return characterPart(parent,new THREE.SphereGeometry(1,40,28),material,position,scale);
+  const geometry=new THREE.SphereGeometry(1,64,48);
+  geometry.computeVertexNormals();
+  return characterPart(parent,geometry,material,position,scale);
 }
 
 // Torso and layered field clothing.
@@ -1677,6 +1699,12 @@ for(const side of [-1,1]){
 characterSphere(characterRoot,skinLightMat,[0,1.574,-0.209],[0.055,0.018,0.012]);
 characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.009,0.009),seamMat,[0,1.572,-0.22]);
 characterSphere(characterRoot,skinMat,[0,1.552,-0.198],[0.058,0.018,0.018]);
+// More natural chest, ribcage and abdomen silhouette beneath layered field clothing.
+characterSphere(characterRoot,shirtMat,[-0.105,1.285,-0.132],[0.105,0.155,0.072]);
+characterSphere(characterRoot,shirtMat,[0.105,1.285,-0.132],[0.105,0.155,0.072]);
+characterSphere(characterRoot,shirtDarkMat,[0,1.115,-0.142],[0.155,0.105,0.058]);
+characterSphere(characterRoot,shirtMat,[0,1.055,-0.135],[0.155,0.085,0.058]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.012,0.18,0.012),seamMat,[0,1.23,-0.199]);
 // Tailored chest panels, pocket flaps, stitching and subtle abdomen form under the shirt.
 characterSphere(characterRoot,shirtMat,[0,1.285,-0.145],[0.17,0.19,0.055]);
 for(const side of [-1,1]){
