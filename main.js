@@ -339,7 +339,9 @@ for(let strand=0;strand<9;strand++){
 const survivorAssetRoot = new THREE.Group();
 player.add(survivorAssetRoot);
 const survivorLoader = new GLTFLoader();
-const survivorModelUrl = "https://cdn.mint.gg/owned-artifacts/345db537d9511721361ece8f359731975285020afc400473d4a92256a73449f1";
+// CC0 character: Casual Walker by tevy.dev (hoodie, jeans, shoes; rigged with idle/walk/look-around/wave).
+// Pinned model URL: https://tevy.dev/models/casual-walker/v1/lod0.glb
+const survivorModelUrl = "https://tevy.dev/models/casual-walker/v1/lod0.glb";
 let survivorModelReady = false;
 let survivorMixer = null;
 let survivorActions = {};
@@ -371,14 +373,14 @@ survivorLoader.load(
     const choose = (terms) => clips.find(c => terms.some(t => c.name.toLowerCase().includes(t)));
     const walk = choose(["walk","walking","locomotion"]);
     const run = choose(["run","sprint","jog"]);
-    const idle = choose(["idle","stand","breath"]);
+    const idle = choose(["idle","stand","breath"]);\n    const lookAround = choose(["look_around","look around","look"]);
     // Only use the external model when it contains a usable locomotion animation.
     // Otherwise keep the rounded, detailed built-in survivor visible.
     if (walk || run) {
       player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
       survivorAssetRoot.visible = true;
       survivorMixer = new THREE.AnimationMixer(model);
-      survivorActions = { idle: survivorMixer.clipAction(idle || walk || run) };
+      survivorActions = { idle: survivorMixer.clipAction(idle || walk || run) };\n      if (lookAround) survivorActions.lookAround = survivorMixer.clipAction(lookAround);
       survivorActions.walk = survivorMixer.clipAction(walk || run);
       survivorActions.run = survivorMixer.clipAction(run || walk);
       const jump = choose(["jump","leap"]);
@@ -386,7 +388,7 @@ survivorLoader.load(
       activeSurvivorAction = survivorActions.idle;
       activeSurvivorAction.play();
       survivorModelReady = true;
-      if (hint) hint.textContent = "ANIMATED SURVIVOR LOADED · DRAG TO LOOK · PAD TO MOVE";
+      if (hint) hint.textContent = "CC0 HUMAN SURVIVOR LOADED · DRAG TO LOOK · PAD TO MOVE";
     } else {
       survivorAssetRoot.visible = false;
       player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = true; });
