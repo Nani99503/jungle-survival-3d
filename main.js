@@ -3042,6 +3042,27 @@ const keys = {};
 addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;});
 addEventListener("keyup",e=>{keys[e.key.toLowerCase()]=false;});
 let joyX=0, joyY=0, running=false;
+let diving=false;
+let underwaterAir=30;
+const diveButton=document.querySelector("#diveButton");
+const oxygenVital=document.querySelector("#oxygenVital");
+const oxygenFill=document.querySelector("#oxygenFill");
+const oxygenValue=document.querySelector("#oxygenValue");
+function setDiving(next){
+  const dx=(player.x-poolX)/10.44, dz=(player.z-poolZ)/6.84;
+  const insidePool=dx*dx+dz*dz<0.72;
+  if(next && (!insidePool || jumpHeight>0.18)){
+    if(hint){hint.textContent="MOVE INTO THE POOL TO DIVE";hintResetToken++;}
+    return;
+  }
+  diving=next;
+  if(diving){underwaterAir=30;}
+  diveButton?.classList.toggle("active",diving);
+  if(diveButton) diveButton.textContent=diving?"SURFACE":"DIVE";
+  if(hint){hint.textContent=diving?"UNDERWATER · EXPLORE THE POOL":"BACK AT THE SURFACE";hintResetToken++;}
+}
+diveButton?.addEventListener("click",()=>setDiving(!diving));
+addEventListener("keydown",e=>{if(e.key.toLowerCase()==="q")setDiving(!diving);});
 const joy=document.querySelector("#joystick"), stick=document.querySelector("#stick");
 let joyPointer=null;
 function setJoy(e){
@@ -3597,7 +3618,7 @@ function animate(now = 0) {
   const forward=(keys.w||keys.arrowup?1:0)-(keys.s||keys.arrowdown?1:0)-joyY;
   const side=(keys.d||keys.arrowright?1:0)-(keys.a||keys.arrowleft?1:0)+joyX;
   const length=Math.hypot(forward,side);
-  const pace=running?9:5;
+  const pace=diving?2.6:(running?9:5);
   if(length>0.08){
     const f=forward/Math.max(1,length),s=side/Math.max(1,length);
     player.x+=(-Math.sin(player.yaw)*f+Math.cos(player.yaw)*s)*pace*dt;
@@ -3612,7 +3633,7 @@ function animate(now = 0) {
   landingPulse=Math.max(0,landingPulse-dt*3.8);
   previousJumpHeight=jumpHeight;
   // Keep the visible avatar grounded to the same movement and jump physics as the HUD controls.
-  playerVisual.position.set(player.x, terrainY + jumpHeight, player.z);
+  playerVisual.position.set(player.x, terrainY + jumpHeight - (diving?0.42:0), player.z);
   playerVisual.rotation.y = player.yaw;
   const moveAmount = Math.min(1, length);
   updatePlayerSurfaceEffects(elapsed, length > 0.08, airborne, terrainY);
@@ -3668,19 +3689,35 @@ function animate(now = 0) {
     const flightCurl=jumpBlend*0.20+landingPulse*0.10;
     forearm.rotation.x=THREE.MathUtils.damp(forearm.rotation.x,forearm.rotation.x-flightCurl*0.18,7,dt);
   });
-  const cameraTarget = new THREE.Vector3(player.x, terrainY + 1.38 + jumpHeight * 0.72, player.z);
-  const cameraDistance = 5.8;
-  const cameraHeight = 2.55 + Math.sin(player.pitch) * 2.1;
+  const cameraTarget = new THREE.Vector3(player.x, diving ? waterY - 0.78 : terrainY + 1.38 + jumpHeight * 0.72, player.z);
+  const cameraDistance = diving ? 3.9 : 5.8;
+  const cameraHeight = diving ? waterY - terrainY - 0.35 : 2.55 + Math.sin(player.pitch) * 2.1;
   const cameraDesired = new THREE.Vector3(
     player.x + Math.sin(player.yaw) * cameraDistance,
-    terrainY + cameraHeight + jumpHeight * 0.72,
+    diving ? waterY - 0.28 : terrainY + cameraHeight + jumpHeight * 0.72,
     player.z + Math.cos(player.yaw) * cameraDistance
   );
   camera.position.lerp(cameraDesired, 1 - Math.exp(-7.5 * dt));
   camera.lookAt(cameraTarget);
   const waterDX=(player.x-poolX)/10.44,waterDZ=(player.z-poolZ)/6.84;
-  const wading=waterDX*waterDX+waterDZ*waterDZ<0.78 && jumpHeight<0.18;
-  if(waterVision) waterVision.style.opacity=wading?"1":"0";
+  const insidePool=waterDX*waterDX+waterDZ*waterDZ<0.78;
+  if(diving && (!insidePool || jumpHeight>0.18)) setDiving(false);
+  if(diving){
+    underwaterAir=Math.max(0,underwaterAir-dt);
+    if(underwaterAir<=0) setDiving(false);
+  }else if(insidePool){
+    underwaterAir=Math.min(30,underwaterAir+dt*2.4);
+  }else{
+    underwaterAir=30;
+  }
+  const wading=insidePool && jumpHeight<0.18;
+  if(waterVision){
+    waterVision.style.opacity=diving?"1":(wading?"0.45":"0");
+    waterVision.classList.toggle("underwater",diving);
+  }
+  if(oxygenVital) oxygenVital.style.display=insidePool||diving?"grid":"none";
+  if(oxygenFill) oxygenFill.style.width=`${(underwaterAir/30)*100}%`;
+  if(oxygenValue) oxygenValue.textContent=String(Math.ceil(underwaterAir));
   skyUniforms.uTime.value = elapsed;
   skyDome.position.copy(camera.position);
   if (composer) composer.render(dt);
