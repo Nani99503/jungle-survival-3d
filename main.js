@@ -1660,6 +1660,35 @@ for(const side of [-1,1]){
 }
 characterSphere(characterRoot,skinLightMat,[0,1.645,-0.219],[0.035,0.048,0.04]);
 characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.012,0.012),hairMat,[0,1.565,-0.203]);
+// Refined face: layered eyelids, irises, pupils, catchlights, nose bridge and shaped lips.
+for(const side of [-1,1]){
+  characterSphere(characterRoot,skinLightMat,[side*0.079,1.687,-0.207],[0.031,0.021,0.012]);
+  characterSphere(characterRoot,new THREE.MeshStandardMaterial({color:0x76543b,roughness:0.38}),[side*0.079,1.687,-0.219],[0.014,0.017,0.008]);
+  characterSphere(characterRoot,eyeMat,[side*0.079,1.687,-0.226],[0.007,0.011,0.005]);
+  characterSphere(characterRoot,eyeWhiteMat,[side*0.074,1.694,-0.231],[0.0045,0.005,0.003]);
+  characterSphere(characterRoot,skinMat,[side*0.078,1.712,-0.197],[0.049,0.014,0.018]);
+  characterSphere(characterRoot,skinMat,[side*0.105,1.60,-0.176],[0.052,0.035,0.025]);
+}
+characterCapsule(characterRoot,skinLightMat,[0,1.665,-0.197],0.018,0.075,[0.72,1.0,0.7]);
+characterSphere(characterRoot,skinMat,[0,1.638,-0.226],[0.037,0.025,0.026]);
+for(const side of [-1,1]){
+  characterSphere(characterRoot,skinMat,[side*0.018,1.634,-0.246],[0.012,0.008,0.006]);
+}
+characterSphere(characterRoot,skinLightMat,[0,1.574,-0.209],[0.055,0.018,0.012]);
+characterPart(characterRoot,new THREE.BoxGeometry(0.075,0.009,0.009),seamMat,[0,1.572,-0.22]);
+characterSphere(characterRoot,skinMat,[0,1.552,-0.198],[0.058,0.018,0.018]);
+// Tailored chest panels, pocket flaps, stitching and subtle abdomen form under the shirt.
+characterSphere(characterRoot,shirtMat,[0,1.285,-0.145],[0.17,0.19,0.055]);
+for(const side of [-1,1]){
+  characterPart(characterRoot,new THREE.BoxGeometry(0.105,0.095,0.025),shirtDarkMat,[side*0.135,1.29,-0.183]);
+  characterPart(characterRoot,new THREE.BoxGeometry(0.112,0.018,0.028),detailMat,[side*0.135,1.345,-0.195]);
+  characterPart(characterRoot,new THREE.BoxGeometry(0.008,0.07,0.009),seamMat,[side*0.135,1.285,-0.202]);
+  characterSphere(characterRoot,shirtDarkMat,[side*0.07,1.12,-0.155],[0.075,0.075,0.045]);
+}
+for(let stitch=0;stitch<5;stitch++){
+  characterPart(characterRoot,new THREE.BoxGeometry(0.012,0.006,0.006),detailMat,[-0.035+stitch*0.018,1.39,-0.207]);
+}
+characterPart(characterRoot,new THREE.BoxGeometry(0.018,0.26,0.012),seamMat,[0,1.245,-0.201]);
 // Backpack, padded straps, pockets and buckles.
 characterPart(characterRoot,new THREE.BoxGeometry(0.36,0.47,0.19),packMat,[0,1.29,0.205]);
 characterSphere(characterRoot,packDarkMat,[0,1.48,0.205],[0.19,0.16,0.105]);
@@ -1684,6 +1713,16 @@ for(const side of [-1,1]){
   for(let finger=0;finger<4;finger++){
     characterCapsule(forearm,skinMat,[-0.045+finger*0.03,-0.29,-0.026],0.012,0.045);
   }
+  // Anatomical hand silhouette: palm, four articulated fingers, knuckles and a separate thumb.
+  characterSphere(forearm,skinMat,[0,-0.265,-0.018],[0.075,0.067,0.047]);
+  for(let finger=0;finger<4;finger++){
+    const fx=-0.045+finger*0.03;
+    characterSphere(forearm,skinLightMat,[fx,-0.294,-0.038],[0.013,0.018,0.012]);
+    characterSphere(forearm,skinMat,[fx,-0.318,-0.037],[0.010,0.014,0.010]);
+  }
+  const thumb=characterCapsule(forearm,skinMat,[side*0.075,-0.265,-0.02],0.018,0.065);
+  thumb.rotation.z=side*0.72;
+  characterSphere(forearm,skinLightMat,[side*0.087,-0.286,-0.035],[0.017,0.018,0.014]);
   armPivots.push(arm);
   const leg=new THREE.Group(); leg.position.set(side*0.13,0.86,0); characterRoot.add(leg);
   characterCapsule(leg,trouserMat,[0,-0.22,0],0.12,0.34,[1,1.02,0.98]);
@@ -1695,6 +1734,14 @@ for(const side of [-1,1]){
   for(let lace=0;lace<3;lace++){
     characterPart(leg,new THREE.BoxGeometry(0.09,0.012,0.012),detailMat,[0,-0.70-lace*0.025,-0.205]);
   }
+  // Refined boots: rounded toe caps, raised ankle collars, tread blocks and side panels.
+  characterSphere(leg,bootMat,[0,-0.775,-0.19],[0.091,0.072,0.115]);
+  characterPart(leg,new THREE.BoxGeometry(0.19,0.045,0.31),seamMat,[0,-0.86,-0.065]);
+  characterPart(leg,new THREE.BoxGeometry(0.035,0.12,0.20),bootTrimMat,[side*0.092,-0.765,-0.07]);
+  for(let tread=0;tread<4;tread++){
+    characterPart(leg,new THREE.BoxGeometry(0.035,0.012,0.045),bootTrimMat,[-0.055+tread*0.037,-0.889,-0.17]);
+  }
+  characterSphere(leg,trouserLightMat,[0,-0.555,-0.075],[0.095,0.065,0.025]);
   leg.userData.side=side;
   if(!playerVisual.userData.legs) playerVisual.userData.legs=[];
   playerVisual.userData.legs.push(leg);
