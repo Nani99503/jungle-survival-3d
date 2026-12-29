@@ -29,7 +29,9 @@ scene.fog = new THREE.FogExp2(0x91a99a, 0.0085);
 const skyUniforms = {
   uSunDirection: { value: new THREE.Vector3(-0.42, 0.78, 0.46).normalize() },
   uTime: { value: 0 },
-  uWeatherDim: { value: 0 }
+  uWeatherDim: { value: 0 },
+  uDaylight: { value: 1 },
+  uSunWarmth: { value: 0 }
 };
 const skyMaterial = new THREE.ShaderMaterial({
   uniforms: skyUniforms,
@@ -47,6 +49,8 @@ const skyMaterial = new THREE.ShaderMaterial({
     uniform vec3 uSunDirection;
     uniform float uTime;
     uniform float uWeatherDim;
+    uniform float uDaylight;
+    uniform float uSunWarmth;
     varying vec3 vSkyDirection;
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -70,9 +74,14 @@ const skyMaterial = new THREE.ShaderMaterial({
     void main() {
       vec3 d = normalize(vSkyDirection);
       float h = clamp(d.y * 0.5 + 0.5, 0.0, 1.0);
-      vec3 horizon = vec3(0.77, 0.82, 0.76);
-      vec3 midSky = vec3(0.34, 0.61, 0.73);
-      vec3 zenith = vec3(0.10, 0.31, 0.53);
+      vec3 nightHorizon = vec3(0.055, 0.075, 0.13);
+      vec3 nightMid = vec3(0.025, 0.045, 0.105);
+      vec3 nightZenith = vec3(0.008, 0.018, 0.055);
+      vec3 horizon = mix(nightHorizon, vec3(0.77, 0.82, 0.76), uDaylight);
+      vec3 midSky = mix(nightMid, vec3(0.34, 0.61, 0.73), uDaylight);
+      vec3 zenith = mix(nightZenith, vec3(0.10, 0.31, 0.53), uDaylight);
+      horizon = mix(horizon, vec3(0.95, 0.43, 0.22), uSunWarmth * 0.48);
+      midSky = mix(midSky, vec3(0.42, 0.27, 0.38), uSunWarmth * 0.32);
       vec3 sky = mix(horizon, midSky, smoothstep(0.02, 0.48, h));
       sky = mix(sky, zenith, smoothstep(0.40, 0.98, h));
       float horizonGlow = exp(-abs(d.y) * 8.0);
@@ -188,6 +197,7 @@ jungleFill.castShadow = false;
 scene.add(jungleFill);
 scene.add(sun);
 const baseSunIntensity = sun.intensity;
+const baseSunColor = sun.color.clone();
 const baseHemisphere = scene.children.find(object => object.isHemisphereLight);
 const baseHemisphereIntensity = baseHemisphere ? baseHemisphere.intensity : 1.65;
 const clearFogColor = new THREE.Color(0x91a99a);
@@ -3142,6 +3152,9 @@ function adaptRenderQuality(frameSeconds, elapsed) {
   }
 }
 
+const dayClockLabel = document.querySelector(".eyebrow");
+const GAME_DAY_SECONDS = 1440; // One full in-game day takes 24 real minutes.
+const dayCycle = { phase: (7.5 / 24) * Math.PI * 2 };
 const clock = new THREE.Clock();
 let lastMapDraw = -1;
 let lastFrameTime = 0;
@@ -3402,6 +3415,22 @@ function animate(now = 0) {
     ring.material.opacity = 0.24 * (1 - pulse);
   }
   const weatherMode = weatherModes[weatherModeIndex];
+  // Accelerated day/night cycle, beginning at 07:30.
+  dayCycle.phase = ((7.5 / 24) * Math.PI * 2 + elapsed / GAME_DAY_SECONDS * Math.PI * 2) % (Math.PI * 2);
+  const sunHeight = Math.sin(dayCycle.phase - Math.PI * 0.5);
+  const daylight = THREE.MathUtils.smoothstep(sunHeight, -0.22, 0.24);
+  const sunriseSunset = Math.max(0, 1 - Math.abs(sunHeight) / 0.34) * daylight;
+  const nightFactor = 1 - daylight;
+  const dayHour = (7.5 + elapsed / GAME_DAY_SECONDS * 24) % 24;
+  if (dayClockLabel) {
+    const hh = Math.floor(dayHour), mm = Math.floor((dayHour - hh) * 60);
+    dayClockLabel.textContent = "DAY 01 · " + String(hh % 12 || 12).padStart(2,"0") + ":" + String(mm).padStart(2,"0") + (hh < 12 ? " AM" : " PM");
+  }
+  skyUniforms.uDaylight.value = THREE.MathUtils.damp(skyUniforms.uDaylight.value, daylight, 0.65, dt);
+  skyUniforms.uSunWarmth.value = THREE.MathUtils.damp(skyUniforms.uSunWarmth.value, sunriseSunset, 0.8, dt);
+  const sunAngle = dayCycle.phase - Math.PI * 0.5;
+  sun.position.set(player.x - Math.cos(sunAngle) * 55, 8 + Math.max(0,sunHeight) * 58, player.z + 24);
+  sun.color.copy(baseSunColor).lerp(new THREE.Color(0xffa36b), sunriseSunset * 0.72);
   updatePuddles(elapsed, weatherMode);
   updateForestWetness(weatherMode === "STORM" ? 1 : weatherMode === "RAIN" ? 0.68 : 0, dt, elapsed);
   windStrength = weatherMode==="STORM" ? 2.15 : weatherMode==="RAIN" ? 1.42 : 1.0;
@@ -3413,16 +3442,17 @@ function animate(now = 0) {
   // Weather changes the whole scene mood, not only the rain particles.
   const weatherDimTarget = weatherMode==="STORM" ? 0.92 : weatherMode==="RAIN" ? 0.42 : 0;
   skyUniforms.uWeatherDim.value = THREE.MathUtils.damp(skyUniforms.uWeatherDim.value,weatherDimTarget,1.35,dt);
-  const fogTargetColor = weatherMode==="STORM" ? stormFogColor : weatherMode==="RAIN" ? rainFogColor : clearFogColor;
+  const dayFogTarget = new THREE.Color(0x101b2a).lerp(clearFogColor, daylight);
+  const fogTargetColor = weatherMode==="STORM" ? stormFogColor : weatherMode==="RAIN" ? rainFogColor : dayFogTarget;
   scene.fog.color.lerp(fogTargetColor,1-Math.exp(-1.2*dt));
-  sun.intensity = THREE.MathUtils.damp(sun.intensity,baseSunIntensity*(weatherMode==="STORM"?0.48:weatherMode==="RAIN"?0.76:1),1.4,dt);
-  if(baseHemisphere) baseHemisphere.intensity = THREE.MathUtils.damp(baseHemisphere.intensity,baseHemisphereIntensity*(weatherMode==="STORM"?0.72:weatherMode==="RAIN"?0.88:1),1.2,dt);
-  const exposureTarget = isMobileDevice ? 1.08 : 1.12;
+  sun.intensity = THREE.MathUtils.damp(sun.intensity,baseSunIntensity*(0.10 + daylight * 0.90)*(weatherMode==="STORM"?0.48:weatherMode==="RAIN"?0.76:1),1.4,dt);
+  if(baseHemisphere) baseHemisphere.intensity = THREE.MathUtils.damp(baseHemisphere.intensity,baseHemisphereIntensity*(0.28 + daylight * 0.72)*(weatherMode==="STORM"?0.72:weatherMode==="RAIN"?0.88:1),1.2,dt);
+  const exposureTarget = (isMobileDevice ? 1.08 : 1.12) * (0.72 + daylight * 0.28);
   renderer.toneMappingExposure = THREE.MathUtils.damp(renderer.toneMappingExposure,exposureTarget*(weatherMode==="STORM"?0.9:weatherMode==="RAIN"?0.96:1),1.1,dt);
   // Smoothly shift the post-processing grade with the current weather.
   // Clear: vivid natural greens; rain: cooler and slightly muted; storm: darker, moodier contrast.
   if (weatherHueSaturation && weatherBrightnessContrast) {
-    const gradeSaturation = weatherMode === "STORM" ? -0.12 : weatherMode === "RAIN" ? 0.015 : 0.075;
+    const gradeSaturation = (weatherMode === "STORM" ? -0.12 : weatherMode === "RAIN" ? 0.015 : 0.075) - nightFactor * 0.08;
     const gradeBrightness = weatherMode === "STORM" ? -0.035 : weatherMode === "RAIN" ? -0.005 : 0.015;
     const gradeContrast = weatherMode === "STORM" ? 0.12 : weatherMode === "RAIN" ? 0.08 : 0.055;
     weatherHueSaturation.saturation = THREE.MathUtils.damp(weatherHueSaturation.saturation, gradeSaturation, 1.35, dt);
