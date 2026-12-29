@@ -1702,6 +1702,55 @@ for (let i = 0; i < 3; i++) {
   riverTurtles.push({ turtle, phase: i * 2.1, radius: 5.4 + i * 0.7 });
 }
 
+// Small insect life: dragonflies patrol the water while beetles crawl along the bank.
+const jungleDragonflies = [];
+const jungleBeetles = [];
+const insectBodyMat = new THREE.MeshStandardMaterial({ color: 0x267b70, roughness: 0.48, metalness: 0.12 });
+const insectWingMat = new THREE.MeshPhysicalMaterial({ color: 0x9bded1, roughness: 0.22, transparent: true, opacity: 0.58, side: THREE.DoubleSide });
+const beetleShellMat = new THREE.MeshStandardMaterial({ color: 0x254d36, roughness: 0.42, metalness: 0.18 });
+const beetleMarkMat = new THREE.MeshStandardMaterial({ color: 0x9caa58, roughness: 0.72 });
+for (let i = 0; i < 7; i++) {
+  const insect = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.035, 0.27, 3, 6), insectBodyMat);
+  body.rotation.x = Math.PI / 2;
+  insect.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), insectBodyMat);
+  head.position.z = -0.17;
+  insect.add(head);
+  const wings = [];
+  for (const side of [-1, 1]) for (const front of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 5), insectWingMat);
+    wing.scale.set(0.34, 0.055, 1.35);
+    wing.position.set(side * 0.13, 0.055, front * 0.015 - 0.015);
+    insect.add(wing);
+    wings.push({ wing, side, front });
+  }
+  scene.add(insect);
+  jungleDragonflies.push({ insect, wings, phase: i * 1.7, radius: 3.8 + (i % 4) * 1.25, height: 1.25 + (i % 3) * 0.42 });
+}
+for (let i = 0; i < 8; i++) {
+  const beetle = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.12, 9, 7), beetleShellMat);
+  shell.scale.set(0.82, 0.62, 1.25);
+  shell.position.y = 0.10;
+  beetle.add(shell);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.012, 0.22), beetleMarkMat);
+  stripe.position.set(0, 0.17, 0);
+  beetle.add(stripe);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 5), beetleShellMat);
+  head.position.z = -0.14;
+  head.position.y = 0.07;
+  beetle.add(head);
+  for (const side of [-1, 1]) for (const front of [-1, 0, 1]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.012, 0.13, 5), beetleShellMat);
+    leg.position.set(side * 0.09, 0.035, front * 0.075);
+    leg.rotation.z = side * 0.8;
+    beetle.add(leg);
+  }
+  scene.add(beetle);
+  jungleBeetles.push({ beetle, phase: i * 1.31, radius: 9.2 + (i % 3) * 0.55 });
+}
+
 // Wet riverbanks: layered stones, moss cushions and broken foam at the water edge.
 const bankStoneGeo = new THREE.DodecahedronGeometry(1, 1);
 const bankStoneMat = new THREE.MeshPhysicalMaterial({
@@ -2600,6 +2649,26 @@ function animate(now = 0) {
     const graze=0.5+0.5*Math.sin(elapsed*0.34+item.phase);
     item.headPivot.rotation.x=graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase);
     item.tail.rotation.x=Math.PI/2+Math.sin(elapsed*2.1+item.phase)*0.16;
+  }
+  // Dragonflies hover and circle above the pool with rapidly fluttering wings.
+  for (const item of jungleDragonflies) {
+    const flight = elapsed * 0.32 + item.phase;
+    const x = poolX + Math.cos(flight) * item.radius;
+    const z = poolZ + Math.sin(flight * 1.18) * item.radius * 0.58;
+    item.insect.position.set(x, terrainHeight(poolX, poolZ) + item.height + Math.sin(elapsed * 3.2 + item.phase) * 0.16, z);
+    item.insect.rotation.y = -flight + Math.PI * 0.5;
+    item.insect.rotation.z = Math.sin(elapsed * 2.1 + item.phase) * 0.12;
+    for (const part of item.wings) {
+      part.wing.rotation.z = part.side * (0.35 + Math.sin(elapsed * 27 + item.phase + part.front) * 0.48);
+    }
+  }
+  // Beetles follow short wandering paths over the damp riverbank.
+  for (const item of jungleBeetles) {
+    const crawl = elapsed * 0.11 + item.phase;
+    const x = poolX + Math.cos(crawl) * item.radius;
+    const z = poolZ + Math.sin(crawl * 1.23) * item.radius * 0.78;
+    item.beetle.position.set(x, terrainHeight(x, z) + 0.015, z);
+    item.beetle.rotation.y = -crawl * 1.23;
   }
   // Frogs pause on the damp bank, then make small, gentle hops.
   for (const item of riverFrogs) {
