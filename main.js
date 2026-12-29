@@ -73,7 +73,8 @@ function makeSoilTexture(){
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,8);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const soilTexture=makeSoilTexture();
-const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, vertexColors:true, roughness: 1 }));
+const soilHeight=makeHeightTexture(soilTexture,0.72);
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, bumpMap:soilHeight, bumpScale:0.075, vertexColors:true, roughness:0.98 }));
 ground.receiveShadow = true; scene.add(ground);
 
 const waterGeometry = new THREE.PlaneGeometry(22, 13, 72, 48);
@@ -99,7 +100,22 @@ function makeBarkTexture(){
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const barkTexture=makeBarkTexture();
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, roughness: 1 });
+// Procedural height detail gives bark real surface response under directional lighting.
+function makeHeightTexture(baseTexture, contrast = 1) {
+  const c=document.createElement("canvas");c.width=c.height=512;
+  const g=c.getContext("2d");g.drawImage(baseTexture.image,0,0,512,512);
+  const pixels=g.getImageData(0,0,512,512),d=pixels.data;
+  for(let i=0;i<d.length;i+=4){
+    const lum=(d[i]*.299+d[i+1]*.587+d[i+2]*.114)/255;
+    const h=Math.max(0,Math.min(255,128+(lum-.5)*190*contrast));
+    d[i]=d[i+1]=d[i+2]=h;d[i+3]=255;
+  }
+  g.putImageData(pixels,0,0);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.repeat.copy(baseTexture.repeat);t.anisotropy=8;return t;
+}
+const barkHeight=makeHeightTexture(barkTexture,1.35);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, bumpMap:barkHeight, bumpScale:0.095, roughness:0.94 });
 // Shared GLSL foliage wind: vertex-level movement keeps thousands of leaves and grass blades alive.
 const foliageWindUniforms = { uFoliageTime: { value: 0 } };
 function addFoliageWind(material, strength = 0.12, frequency = 1.0) {
@@ -148,9 +164,10 @@ for (let i = 0; i < 82; i++) {
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
+const rockMat = new THREE.MeshStandardMaterial({ color:0x777b68, roughness:0.96, metalness:0.015, bumpMap:soilHeight, bumpScale:0.045 });
 for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 2), new THREE.MeshStandardMaterial({ color: 0x777b68, roughness: 1 }));
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 2), rockMat);
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
   rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=false; rock.receiveShadow=false; scene.add(rock);
 }
