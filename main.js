@@ -26,7 +26,8 @@ scene.background = new THREE.Color(0x9ab8c5);
 scene.fog = new THREE.FogExp2(0x91a99a, 0.0085);
 const skyUniforms = {
   uSunDirection: { value: new THREE.Vector3(-0.42, 0.78, 0.46).normalize() },
-  uTime: { value: 0 }
+  uTime: { value: 0 },
+  uWeatherDim: { value: 0 }
 };
 const skyMaterial = new THREE.ShaderMaterial({
   uniforms: skyUniforms,
@@ -43,6 +44,7 @@ const skyMaterial = new THREE.ShaderMaterial({
   fragmentShader: `
     uniform vec3 uSunDirection;
     uniform float uTime;
+    uniform float uWeatherDim;
     varying vec3 vSkyDirection;
     float hash(vec2 p) {
       return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
@@ -91,7 +93,8 @@ const skyMaterial = new THREE.ShaderMaterial({
       float sunHalo = pow(sunDot, 18.0) * 0.38 + pow(sunDot, 5.0) * 0.10;
       float wideSunGlow = pow(sunDot, 2.2) * 0.055;
       sky += vec3(1.0, 0.72, 0.40) * (sunHalo + sunDisk * 1.8 + wideSunGlow);
-      gl_FragColor = vec4(sky, 1.0);
+      sky *= 1.0 - uWeatherDim * 0.22;
+    gl_FragColor = vec4(sky, 1.0);
     }
   `
 });
@@ -140,6 +143,12 @@ sun.shadow.bias = -0.00022;
 sun.shadow.normalBias = 0.035;
 sun.shadow.radius = isMobileDevice ? 3 : 5;
 scene.add(sun);
+const baseSunIntensity = sun.intensity;
+const baseHemisphere = scene.children.find(object => object.isHemisphereLight);
+const baseHemisphereIntensity = baseHemisphere ? baseHemisphere.intensity : 1.65;
+const clearFogColor = new THREE.Color(0x91a99a);
+const rainFogColor = new THREE.Color(0x788b87);
+const stormFogColor = new THREE.Color(0x4b5b60);
 
 // Cinematic canopy light shafts. These soft additive cones suggest sunlight
 // filtering through gaps in the foliage without requiring expensive volumetrics.
@@ -2220,6 +2229,15 @@ function animate(now = 0) {
   weatherRainMaterial.uniforms.uOpacity.value = weatherMode==="STORM" ? 0.78 : weatherMode==="RAIN" ? 0.48 : 0.0;
   const targetFog = weatherMode==="STORM" ? 0.015 : weatherMode==="RAIN" ? 0.011 : 0.0085;
   scene.fog.density = THREE.MathUtils.damp(scene.fog.density,targetFog,1.8,dt);
+  // Weather changes the whole scene mood, not only the rain particles.
+  const weatherDimTarget = weatherMode==="STORM" ? 0.92 : weatherMode==="RAIN" ? 0.42 : 0;
+  skyUniforms.uWeatherDim.value = THREE.MathUtils.damp(skyUniforms.uWeatherDim.value,weatherDimTarget,1.35,dt);
+  const fogTargetColor = weatherMode==="STORM" ? stormFogColor : weatherMode==="RAIN" ? rainFogColor : clearFogColor;
+  scene.fog.color.lerp(fogTargetColor,1-Math.exp(-1.2*dt));
+  sun.intensity = THREE.MathUtils.damp(sun.intensity,baseSunIntensity*(weatherMode==="STORM"?0.48:weatherMode==="RAIN"?0.76:1),1.4,dt);
+  if(baseHemisphere) baseHemisphere.intensity = THREE.MathUtils.damp(baseHemisphere.intensity,baseHemisphereIntensity*(weatherMode==="STORM"?0.72:weatherMode==="RAIN"?0.88:1),1.2,dt);
+  const exposureTarget = isMobileDevice ? 1.08 : 1.12;
+  renderer.toneMappingExposure = THREE.MathUtils.damp(renderer.toneMappingExposure,exposureTarget*(weatherMode==="STORM"?0.9:weatherMode==="RAIN"?0.96:1),1.1,dt);
   groundSplashes.visible = weatherMode!=="CLEAR";
   groundSplashMat.opacity = weatherMode==="STORM" ? 0.48 : 0.28;
   for(let i=0;i<groundSplashCount;i++){
