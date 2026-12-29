@@ -3636,7 +3636,7 @@ function animate(now = 0) {
   playerVisual.position.set(player.x, terrainY + jumpHeight - (diving?0.42:0), player.z);
   playerVisual.rotation.y = player.yaw;
   const moveAmount = Math.min(1, length);
-  updatePlayerSurfaceEffects(elapsed, length > 0.08, airborne, terrainY);
+  updatePlayerSurfaceEffects(elapsed, length > 0.08, jumpHeight > 0.12, terrainY);
   const gaitSpeed = running ? 12.5 : 8.2;
   const gait = elapsed * gaitSpeed;
   const airborne = jumpHeight > 0.12;
