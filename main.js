@@ -15,6 +15,85 @@ const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9db8a0);
 scene.fog = new THREE.Fog(0x9db8a0, 55, 210);
 
+// Procedural tropical atmosphere: layered blue zenith, warm horizon, soft sun halo
+// and animated volumetric-style cloud fields. No external sky textures required.
+const skyUniforms = {
+  uTime: { value: 0 },
+  uWeather: { value: 0 },
+  uSunDirection: { value: new THREE.Vector3(-0.48, 0.72, 0.5).normalize() }
+};
+const skyMaterial = new THREE.ShaderMaterial({
+  uniforms: skyUniforms,
+  side: THREE.BackSide,
+  depthWrite: false,
+  fog: false,
+  vertexShader: `
+    varying vec3 vSkyDirection;
+    void main() {
+      vSkyDirection = normalize(position);
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: `
+    varying vec3 vSkyDirection;
+    uniform float uTime;
+    uniform float uWeather;
+    uniform vec3 uSunDirection;
+    float hash(vec2 p) {
+      p = fract(p * vec2(123.34, 456.21));
+      p += dot(p, p + 45.32);
+      return fract(p.x * p.y);
+    }
+    float noise(vec2 p) {
+      vec2 i = floor(p), f = fract(p);
+      f = f*f*(3.0-2.0*f);
+      return mix(mix(hash(i),hash(i+vec2(1.0,0.0)),f.x),
+                 mix(hash(i+vec2(0.0,1.0)),hash(i+vec2(1.0,1.0)),f.x),f.y);
+    }
+    float fbm(vec2 p) {
+      float value = 0.0, amplitude = 0.5;
+      for (int i=0; i<5; i++) {
+        value += amplitude * noise(p);
+        p = p * 2.02 + vec2(13.1,7.7);
+        amplitude *= 0.5;
+      }
+      return value;
+    }
+    void main() {
+      vec3 d = normalize(vSkyDirection);
+      float h = max(d.y, 0.0);
+      vec3 zenith = vec3(0.075,0.25,0.43);
+      vec3 horizon = vec3(0.72,0.79,0.75);
+      vec3 sky = mix(horizon, zenith, pow(h,0.62));
+      sky += vec3(0.12,0.105,0.065) * exp(-abs(d.y-0.055)*19.0);
+      vec3 sunDir = normalize(uSunDirection);
+      float sun = max(dot(d,sunDir),0.0);
+      sky += vec3(1.0,0.72,0.42) * pow(sun,420.0) * 2.2;
+      sky += vec3(1.0,0.57,0.29) * pow(sun,13.0) * 0.22;
+      vec2 cloudUV = d.xz / max(d.y+0.22,0.18);
+      cloudUV *= 1.55;
+      cloudUV += vec2(uTime*0.008,uTime*0.003);
+      float clouds = fbm(cloudUV*2.0);
+      float cloudShape = smoothstep(0.48,0.73,clouds + (1.0-h)*0.13);
+      float cloudBand = smoothstep(-0.02,0.12,d.y) * (1.0-smoothstep(0.48,0.78,d.y));
+      float cloudAmount = cloudShape * cloudBand;
+      vec3 cloudColor = mix(vec3(0.68,0.75,0.76),vec3(0.98,0.91,0.77),smoothstep(0.0,0.55,sun));
+      sky = mix(sky,cloudColor,cloudAmount*0.72);
+      vec3 stormSky = mix(vec3(0.075,0.105,0.13),vec3(0.27,0.34,0.36),pow(h,0.7));
+      vec3 rainSky = mix(vec3(0.25,0.34,0.37),vec3(0.39,0.49,0.51),pow(h,0.7));
+      sky = mix(sky,rainSky,clamp(uWeather,0.0,1.0));
+      sky = mix(sky,stormSky,clamp(uWeather-1.0,0.0,1.0));
+      gl_FragColor = vec4(sky,1.0);
+      #include <tonemapping_fragment>
+      #include <colorspace_fragment>
+    }
+  `
+});
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(500,48,32),skyMaterial);
+skyDome.frustumCulled = false;
+skyDome.renderOrder = -1000;
+scene.add(skyDome);
+
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
@@ -819,6 +898,7 @@ document.querySelector("#weatherButton")?.addEventListener("click", e => {
   state.weather = (state.weather + 1) % 3;
   const labels = ["SKY: CLEAR","SKY: RAIN","SKY: STORM"];
   const sky = [0x9db8a0,0x667e80,0x3e4b52][state.weather];
+  skyUniforms.uWeather.value = state.weather;
   const fogRanges = [[58,220],[32,145],[18,92]][state.weather];
   const sunLevels = [2.65,1.65,0.85];
   const fillLevels = [1.05,0.82,0.58];
@@ -913,6 +993,8 @@ function animate(){
   }
   // Living campsite VFX: flame flicker, rising embers, smoke and drifting mist.
   const t=clock.elapsedTime;
+  skyUniforms.uTime.value = t;
+  skyDome.position.copy(camera.position);
   foliageWindUniforms.uFoliageTime.value = t;
   // Live atmospheric motion: rain falls through the scene, pollen drifts in warm air.
   const rp=rainGeometry.attributes.position;
