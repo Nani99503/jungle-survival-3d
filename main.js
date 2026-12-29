@@ -1,6 +1,7 @@
 import * as THREE from "three";
 
 const mount = document.querySelector("#scene");
+const waterVision = document.querySelector("#waterVision");
 const loading = document.querySelector("#loading");
 const hint = document.querySelector("#hint");
 const playLandscapeButton = document.querySelector("#playLandscape");
@@ -3483,6 +3484,9 @@ function animate(now = 0) {
   );
   camera.position.lerp(cameraDesired, 1 - Math.exp(-7.5 * dt));
   camera.lookAt(cameraTarget);
+  const waterDX=(player.x-poolX)/10.44,waterDZ=(player.z-poolZ)/6.84;
+  const wading=waterDX*waterDX+waterDZ*waterDZ<0.78 && jumpHeight<0.18;
+  if(waterVision) waterVision.style.opacity=wading?"1":"0";
   skyUniforms.uTime.value = elapsed;
   skyDome.position.copy(camera.position);
   renderer.render(scene,camera);
