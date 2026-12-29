@@ -60,6 +60,12 @@ function heightAt(x,z){
     + Math.cos(z*0.19-x*0.07)*0.18;
 }
 const groundGeo = new THREE.PlaneGeometry(220, 220, 300, 300);
+function enableAoUv(geometry) {
+  const uv = geometry.attributes.uv;
+  if (uv && !geometry.attributes.uv2) geometry.setAttribute("uv2", new THREE.BufferAttribute(uv.array.slice(), 2));
+  return geometry;
+}
+enableAoUv(groundGeo);
 groundGeo.rotateX(-Math.PI / 2);
 const pos = groundGeo.attributes.position;
 const groundColors = [];
@@ -102,6 +108,7 @@ for(let i=0;i<18;i++){
 function randSafe(i){return ((i*37+13)%97)/97;}
 
 const trunkGeo = new THREE.CylinderGeometry(0.22, 0.48, 4.6, 28, 10);
+enableAoUv(trunkGeo);
 // Individual curved tropical leaves replace the obvious spherical low-poly canopy blobs.
 function makeTropicalLeafGeometry() {
   const vertices = [], uvs = [], indices = [];
@@ -282,6 +289,7 @@ const rockMat = new THREE.MeshStandardMaterial({ color:0x777b68, roughness:0.96,
 for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 2), rockMat);
+enableAoUv(rock.geometry);
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
   rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=false; rock.receiveShadow=false; scene.add(rock);
 }
