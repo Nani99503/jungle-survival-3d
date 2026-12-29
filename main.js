@@ -2185,6 +2185,49 @@ for(let i=0;i<7;i++){
 }
 scene.add(canopyFlock);
 
+// Colourful canopy birds: small parrots and toucans fly in a second, lower flock.
+const tropicalBirds = [];
+const tropicalBirdMats = [
+  new THREE.MeshStandardMaterial({ color: 0x16a66a, roughness: 0.72 }),
+  new THREE.MeshStandardMaterial({ color: 0xe34b2f, roughness: 0.72 }),
+  new THREE.MeshStandardMaterial({ color: 0x2379c9, roughness: 0.72 }),
+  new THREE.MeshStandardMaterial({ color: 0xf0b52f, roughness: 0.72 })
+];
+const tropicalWingMat = new THREE.MeshStandardMaterial({ color: 0x176d50, roughness: 0.78, side: THREE.DoubleSide });
+const toucanBeakMat = new THREE.MeshStandardMaterial({ color: 0xf0a52b, roughness: 0.55 });
+for (let i = 0; i < 5; i++) {
+  const bird = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 7), tropicalBirdMats[i % tropicalBirdMats.length]);
+  body.scale.set(0.82, 0.9, 1.45);
+  bird.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 9, 7), tropicalBirdMats[i % tropicalBirdMats.length]);
+  head.position.set(0, 0.12, -0.16);
+  bird.add(head);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(i % 2 ? 0.07 : 0.045, i % 2 ? 0.22 : 0.12, 7), toucanBeakMat);
+  beak.rotation.x = -Math.PI / 2;
+  beak.position.set(0, 0.08, -0.31);
+  bird.add(beak);
+  const tail = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.34, 6), tropicalWingMat);
+  tail.rotation.x = Math.PI / 2;
+  tail.position.set(0, -0.015, 0.29);
+  bird.add(tail);
+  const wings = [];
+  for (const side of [-1, 1]) {
+    const wing = new THREE.Mesh(new THREE.SphereGeometry(0.19, 8, 5), tropicalWingMat);
+    wing.scale.set(1.0, 0.10, 0.55);
+    wing.position.set(side * 0.14, 0.015, 0.01);
+    bird.add(wing);
+    wings.push({ wing, side });
+  }
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), monkeyDarkMat);
+    eye.position.set(side * 0.075, 0.15, -0.235);
+    bird.add(eye);
+  }
+  scene.add(bird);
+  tropicalBirds.push({ bird, wings, phase: i * 1.24, radius: 8.5 + (i % 3) * 2.1, height: 6.2 + (i % 3) * 0.8, speed: 0.12 + (i % 2) * 0.025 });
+}
+
 // Ground-dwelling jungle snakes: smooth segmented bodies follow a slow S-curve.
 const jungleSnakes = [];
 const snakeBodyMat = new THREE.MeshStandardMaterial({ color: 0x45633a, roughness: 0.86 });
@@ -2608,6 +2651,18 @@ function animate(now = 0) {
     const flap=Math.sin(elapsed*7.5+item.phase)*0.48;
     item.leftWing.rotation.z=0.12+flap;
     item.rightWing.rotation.z=-0.12-flap;
+  }
+  // Parrots and toucans sweep through the mid-canopy in a loose flock.
+  for (const item of tropicalBirds) {
+    const flight = elapsed * item.speed + item.phase;
+    const x = player.x + Math.cos(flight) * item.radius;
+    const z = player.z + Math.sin(flight) * item.radius * 0.72;
+    item.bird.position.set(x, terrainHeight(player.x, player.z) + item.height + Math.sin(flight * 2.0) * 0.32, z);
+    item.bird.rotation.y = -flight + Math.PI * 0.5;
+    item.bird.rotation.z = Math.sin(elapsed * 1.7 + item.phase) * 0.08;
+    for (const part of item.wings) {
+      part.wing.rotation.z = part.side * (0.12 + Math.sin(elapsed * 9.5 + item.phase) * 0.48);
+    }
   }
   // Butterflies weave gently between clearings with a quick, alternating wing beat.
   for (const item of jungleButterflies) {
