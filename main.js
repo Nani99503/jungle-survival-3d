@@ -84,7 +84,9 @@ function makeSoilTexture(){
 }
 const soilTexture=makeSoilTexture();
 const soilHeight=makeHeightTexture(soilTexture,0.72);
-const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, bumpMap:soilHeight, bumpScale:0.09, vertexColors:true, roughness:0.94, envMapIntensity:0.32 }));
+const soilPBR=makePBRCompanions(soilHeight,soilTexture,2.8);
+
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, normalMap:soilPBR.normalMap, normalScale:new THREE.Vector2(0.42,0.42), roughnessMap:soilPBR.roughnessMap, aoMap:soilPBR.aoMap, aoMapIntensity:0.55, bumpMap:soilHeight, bumpScale:0.045, vertexColors:true, roughness:0.94, envMapIntensity:0.32 }));
 ground.receiveShadow = true; scene.add(ground);
 
 const waterGeometry = new THREE.PlaneGeometry(22, 13, 72, 48);
@@ -148,7 +150,8 @@ function makeHeightTexture(baseTexture, contrast = 1) {
   t.repeat.copy(baseTexture.repeat);t.anisotropy=8;return t;
 }
 const barkHeight=makeHeightTexture(barkTexture,1.35);
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, bumpMap:barkHeight, bumpScale:0.11, roughness:0.9, envMapIntensity:0.38 });
+const barkPBR=makePBRCompanions(barkHeight,barkTexture,3.4);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, normalMap:barkPBR.normalMap, normalScale:new THREE.Vector2(0.72,0.72), roughnessMap:barkPBR.roughnessMap, aoMap:barkPBR.aoMap, aoMapIntensity:0.72, bumpMap:barkHeight, bumpScale:0.055, roughness:0.9, envMapIntensity:0.38 });
 // Shared GLSL foliage wind: vertex-level movement keeps thousands of leaves and grass blades alive.
 const foliageWindUniforms = { uFoliageTime: { value: 0 } };
 function addFoliageWind(material, strength = 0.12, frequency = 1.0) {
@@ -275,7 +278,7 @@ for (let i = 0; i < 82; i++) {
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
-const rockMat = new THREE.MeshStandardMaterial({ color:0x777b68, roughness:0.96, metalness:0.015, bumpMap:soilHeight, bumpScale:0.045 });
+const rockMat = new THREE.MeshStandardMaterial({ color:0x777b68, roughness:0.96, roughnessMap:soilPBR.roughnessMap, normalMap:soilPBR.normalMap, normalScale:new THREE.Vector2(0.58,0.58), aoMap:soilPBR.aoMap, aoMapIntensity:0.62, metalness:0.015, bumpMap:soilHeight, bumpScale:0.025 });
 for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 2), rockMat);
