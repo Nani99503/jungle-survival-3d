@@ -1579,8 +1579,10 @@ const cascadeMat = new THREE.ShaderMaterial({
     void main() {
       vUv = uv;
       vec3 p = position;
-      p.x += sin(uv.y * 18.0 + uTime * 1.8 + uv.x * 7.0) * 0.035;
-      p.z += cos(uv.y * 13.0 - uTime * 1.4 + uv.x * 9.0) * 0.025;
+      p.x += sin(uv.y * 18.0 + uTime * 1.8 + uv.x * 7.0) * 0.055
+           + sin(uv.y * 31.0 - uTime * 2.7) * 0.018;
+      p.z += cos(uv.y * 13.0 - uTime * 1.4 + uv.x * 9.0) * 0.04
+           + sin(uv.y * 24.0 + uTime * 2.1) * 0.014;
       gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);
     }
   `,
@@ -1590,11 +1592,15 @@ const cascadeMat = new THREE.ShaderMaterial({
     void main() {
       float streak = sin(vUv.x * 95.0 + sin(vUv.y * 16.0 - uTime * 3.0) * 2.2 - uTime * 5.0);
       float fine = sin(vUv.x * 173.0 - uTime * 6.0 + vUv.y * 21.0);
-      float flow = 0.62 + 0.2 * streak + 0.12 * fine;
+      float turbulence = sin(vUv.x * 38.0 + vUv.y * 29.0 - uTime * 4.2)
+                     * cos(vUv.x * 57.0 - vUv.y * 19.0 + uTime * 2.8);
+    float flow = 0.58 + 0.19 * streak + 0.11 * fine + 0.12 * turbulence;
       float edge = smoothstep(0.0, 0.12, vUv.x) * (1.0 - smoothstep(0.88, 1.0, vUv.x));
       float fade = smoothstep(0.0, 0.13, vUv.y) * (1.0 - smoothstep(0.82, 1.0, vUv.y));
-      float alpha = (0.24 + flow * 0.34) * edge * fade;
-      vec3 color = mix(vec3(0.16, 0.48, 0.53), vec3(0.76, 0.91, 0.88), flow);
+      float alpha = (0.2 + flow * 0.36) * edge * fade;
+    float brightThreads = pow(max(0.0, streak * 0.5 + fine * 0.25 + 0.25), 4.0);
+      vec3 color = mix(vec3(0.10, 0.36, 0.42), vec3(0.82, 0.96, 0.94), flow);
+    color += vec3(0.24, 0.34, 0.31) * brightThreads;
       gl_FragColor = vec4(color, alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -2196,13 +2202,15 @@ function animate(now = 0) {
     const radius = drop.radius * (0.35 + phase * 0.75);
     const x = cascadePoint.x + Math.cos(drop.angle) * radius;
     const z = cascadePoint.z + Math.sin(drop.angle) * radius * 0.58;
-    bankDummy.position.set(x, cascadeBaseY + 0.12 + Math.sin(phase * Math.PI) * (0.35 + drop.radius * 0.22), z);
-    bankDummy.scale.setScalar(0.45 + (1 - phase) * 0.65);
+    bankDummy.position.set(x, cascadeBaseY + 0.1 + Math.sin(phase * Math.PI) * (0.42 + drop.radius * 0.24), z);
+    const dropSize = (0.22 + Math.sin(phase * Math.PI) * 0.78) * (0.65 + drop.radius * 0.12);
+    bankDummy.scale.set(dropSize * 0.72, dropSize * 1.25, dropSize * 0.72);
     bankDummy.updateMatrix();
     splashDrops.setMatrixAt(i, bankDummy.matrix);
   }
   splashDrops.instanceMatrix.needsUpdate = true;
-  plungeFoam.material.opacity = 0.2 + Math.sin(elapsed * 2.1) * 0.07;
+  plungeFoam.material.opacity = 0.22 + Math.sin(elapsed * 2.1) * 0.075;
+  plungeFoam.scale.set(1.4 + Math.sin(elapsed * 1.7) * 0.045, 0.68 + Math.sin(elapsed * 1.7) * 0.025, 1);
   for (let i = 0; i < floatingLeafData.length; i++) {
     const leaf = floatingLeafData[i];
     const t = (leaf.t + elapsed * 0.009) % 1;
