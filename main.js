@@ -120,8 +120,11 @@ const skyMaterial = new THREE.ShaderMaterial({
     }
   `
 });
-const skyDome = new THREE.Mesh(new THREE.SphereGeometry(500,48,32),skyMaterial);
+// Keep the sky dome inside the camera far plane so it renders in the normal view
+// as well as inside the water reflection camera.
+const skyDome = new THREE.Mesh(new THREE.SphereGeometry(180,96,64),skyMaterial);
 skyDome.frustumCulled = false;
+skyDome.material.depthTest = false;
 skyDome.renderOrder = -1000;
 scene.add(skyDome);
 
