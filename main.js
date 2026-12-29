@@ -262,17 +262,38 @@ const soilPBR=makePBRCompanions(soilHeight,soilTexture,2.8);
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, normalMap:soilPBR.normalMap, normalScale:new THREE.Vector2(0.42,0.42), roughnessMap:soilPBR.roughnessMap, aoMap:soilPBR.aoMap, aoMapIntensity:0.55, bumpMap:soilHeight, bumpScale:0.045, vertexColors:true, roughness:0.94, envMapIntensity:0.32 }));
 ground.receiveShadow = true; scene.add(ground);
 
-const waterGeometry = new THREE.PlaneGeometry(22, 13, 72, 48);
-// Real-time planar reflections capture the surrounding canopy, sky and shoreline.
-const water = new Reflector(waterGeometry, { clipBias:0.003, textureWidth:768, textureHeight:768, color:0x789b94 });
-water.material.uniforms.color.value.setHex(0x789b94);
-water.material.uniforms.tDiffuse.value; // Reflection texture is rendered by Reflector each frame.
-water.rotation.x=-Math.PI/2;water.position.set(10,0.15,-35);water.receiveShadow=true;scene.add(water);
-// Soft shoreline foam ribbons add a natural transition between water and muddy banks.
-const shoreMat=new THREE.MeshBasicMaterial({color:0xc1c9ae,transparent:true,opacity:.24,depthWrite:false});
-for(let i=0;i<18;i++){
- const foam=new THREE.Mesh(new THREE.TorusGeometry(.32+randSafe(i)*.42,.025,5,18),shoreMat);
- foam.rotation.x=-Math.PI/2;foam.position.set(1.2+(i%6)*3.4,.19,-29-Math.floor(i/6)*3.1);foam.scale.set(1.6,.7,1);scene.add(foam);
+const waterGeometry = new THREE.PlaneGeometry(22, 13, 112, 72);
+// Darker river colour and high-resolution planar reflections give the water more visual depth.
+const water = new Reflector(waterGeometry, { clipBias:0.0015, textureWidth:1024, textureHeight:1024, color:0x456e70 });
+water.material.uniforms.color.value.setHex(0x456e70);
+water.rotation.x=-Math.PI/2;water.position.set(10,0.18,-35);water.receiveShadow=true;scene.add(water);
+// Subtle depth bed beneath the reflective surface: darker toward the channel centre.
+const riverBedGeo=new THREE.PlaneGeometry(22,13,32,20);
+riverBedGeo.rotateX(-Math.PI/2);
+const bedPos=riverBedGeo.attributes.position,bedColors=[];
+const bedNear=new THREE.Color(0x52634b),bedDeep=new THREE.Color(0x102f35);
+for(let i=0;i<bedPos.count;i++){
+ const x=bedPos.getX(i),z=bedPos.getZ(i);
+ const edge=THREE.MathUtils.clamp(Math.abs(x)/11,0,1);
+ const c=bedDeep.clone().lerp(bedNear,Math.pow(edge,.72)*.7);
+ bedColors.push(c.r,c.g,c.b);
+}
+riverBedGeo.setAttribute("color",new THREE.Float32BufferAttribute(bedColors,3));
+const riverBed=new THREE.Mesh(riverBedGeo,new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1}));
+riverBed.position.set(10,0.015,-35);scene.add(riverBed);
+// Underwater stones sit below the waterline to create visible scale and depth at the edges.
+const riverStoneMat=new THREE.MeshStandardMaterial({color:0x53645a,roughness:1});
+for(let i=0;i<34;i++){
+ const x=10+(rand()-.5)*18,z=-35+(rand()-.5)*9,scale=.12+rand()*.3;
+ const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(scale,1),riverStoneMat);
+ stone.position.set(x,0.055+rand()*.035,z);stone.scale.y=.45+rand()*.3;
+ stone.rotation.set(rand(),rand()*Math.PI,rand());stone.receiveShadow=true;scene.add(stone);
+}
+// Broken shoreline foam and small ripples soften the boundary between water and mud.
+const shoreMat=new THREE.MeshBasicMaterial({color:0xc8d5c8,transparent:true,opacity:.19,depthWrite:false});
+for(let i=0;i<24;i++){
+ const foam=new THREE.Mesh(new THREE.TorusGeometry(.28+randSafe(i)*.5,.018,5,24),shoreMat);
+ foam.rotation.x=-Math.PI/2;foam.position.set(1+(i%8)*2.55,.205,-29-Math.floor(i/8)*3.0);foam.scale.set(1.5,.65,1);scene.add(foam);
 }
 function randSafe(i){return ((i*37+13)%97)/97;}
 
@@ -1177,7 +1198,7 @@ document.querySelector("#weatherButton")?.addEventListener("click", e => {
   sunRays.forEach(ray => { ray.visible = state.weather === 0; });
   rainField.visible = state.weather > 0;
   rainMaterial.opacity = state.weather === 2 ? .78 : .42;
-  waterMaterial.roughness = state.weather === 2 ? .11 : state.weather === 1 ? .16 : .2;
+  water.material.uniforms.color.value.setHex([0x456e70,0x536d70,0x354d55][state.weather]);
 });
 document.querySelector("#soundButton")?.addEventListener("click", e => { state.sound = !state.sound; e.currentTarget.textContent = state.sound ? "SOUND: ON" : "SOUND: OFF"; });
 document.querySelector("#actionButton")?.addEventListener("click", () => carryController.interact(state));
@@ -1311,9 +1332,15 @@ function animate(){
   mist.forEach((m,i)=>{m.position.x+=Math.sin(t*.18+i)*dt*.12;m.material.opacity=.045+Math.sin(t*.6+i)*.018;});
   sunRays.forEach((ray,i)=>{ray.material.opacity=.022+.012*Math.sin(t*.35+i*1.7);ray.rotation.y=Math.sin(t*.12+i)*.08;});
   if(!state.moving){chest.scale.y=1+Math.sin(t*1.7)*.012;faceGroup.rotation.y=Math.sin(t*.42)*.035;}
-  water.position.y = 0.18 + Math.sin(clock.elapsedTime*1.5)*0.035;
+  water.position.y = 0.18 + Math.sin(clock.elapsedTime*0.8)*0.018;
   const waterPos=waterGeometry.attributes.position;
-  for(let i=0;i<waterPos.count;i++){const x=waterPos.getX(i),z=waterPos.getY(i);waterPos.setZ(i,Math.sin(x*0.75+clock.elapsedTime*1.8)*0.09+Math.cos(z*1.1+clock.elapsedTime*1.25)*0.055);}
+  for(let i=0;i<waterPos.count;i++){
+    const x=waterPos.getX(i),z=waterPos.getY(i);
+    const broad=Math.sin(x*0.48+t*1.05+Math.sin(z*.32+t*.42))*0.105;
+    const cross=Math.cos(z*.82-t*0.86+x*.18)*0.052;
+    const ripple=Math.sin((x+z)*1.65+t*2.1)*0.018;
+    waterPos.setZ(i,broad+cross+ripple);
+  }
   waterPos.needsUpdate=true;waterGeometry.computeVertexNormals();
   for(const item of animatedTrees){item.tree.rotation.z=Math.sin(clock.elapsedTime*0.75+item.phase)*item.sway;item.tree.rotation.x=Math.cos(clock.elapsedTime*0.58+item.phase)*item.sway*0.55;}
   for(let i=0;i<birds.length;i++){const b=birds[i],u=b.userData,a=clock.elapsedTime*u.speed+u.phase;b.position.set(state.x+Math.cos(a)*u.radius,u.height+Math.sin(a*2)*1.4,state.z+Math.sin(a)*u.radius);b.rotation.y=-a+Math.PI/2;u.left.rotation.z=Math.sin(clock.elapsedTime*12+u.phase)*0.65;u.right.rotation.z=-Math.sin(clock.elapsedTime*12+u.phase)*0.65;}
