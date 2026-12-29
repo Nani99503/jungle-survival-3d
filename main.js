@@ -902,11 +902,52 @@ function makeViewArm(x,rotation){
 }
 const leftViewArm=makeViewArm(-0.34,-0.28);
 const rightViewArm=makeViewArm(0.34,0.42);
-const axeHandle=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.045,0.68,8),toolWood);
-axeHandle.position.set(0.48,-0.34,-0.78); axeHandle.rotation.z=-0.72; viewModel.add(axeHandle);
-const axeHead=new THREE.Mesh(new THREE.BoxGeometry(0.27,0.19,0.075),toolSteel);
-axeHead.position.set(0.68,-0.08,-0.82); axeHead.rotation.z=-0.25; viewModel.add(axeHead);
-viewModel.visible=false; camera.add(viewModel);
+const weaponGroups={};
+function weaponPart(geo,mat,parent,pos,rot){const mesh=new THREE.Mesh(geo,mat);mesh.position.set(...pos);if(rot)mesh.rotation.set(...rot);mesh.castShadow=true;parent.add(mesh);return mesh;}
+const gripMat=new THREE.MeshStandardMaterial({color:0x292b28,roughness:.78});
+const darkMetal=new THREE.MeshStandardMaterial({color:0x303a3b,metalness:.78,roughness:.28});
+const edgeMat=new THREE.MeshStandardMaterial({color:0xb9c5bf,metalness:.86,roughness:.2});
+const glowMat=new THREE.MeshBasicMaterial({color:0x64d9e8});
+const axeGroup=new THREE.Group();weaponGroups.axe=axeGroup;viewModel.add(axeGroup);
+weaponPart(new THREE.CylinderGeometry(.035,.047,.72,12),toolWood,axeGroup,[.48,-.32,-.78],[0,0,-.72]);
+weaponPart(new THREE.BoxGeometry(.31,.2,.09),darkMetal,axeGroup,[.68,-.06,-.82],[0,0,-.25]);
+weaponPart(new THREE.ConeGeometry(.12,.24,12),edgeMat,axeGroup,[.85,-.07,-.82],[0,0,-Math.PI/2]);
+weaponPart(new THREE.TorusGeometry(.052,.012,8,16),darkMetal,axeGroup,[.48,-.54,-.78],[Math.PI/2,0,0]);
+const knifeGroup=new THREE.Group();weaponGroups.knife=knifeGroup;viewModel.add(knifeGroup);
+weaponPart(new THREE.BoxGeometry(.095,.31,.07),gripMat,knifeGroup,[.5,-.38,-.77],[0,0,-.18]);
+weaponPart(new THREE.BoxGeometry(.2,.045,.075),darkMetal,knifeGroup,[.5,-.2,-.77]);
+weaponPart(new THREE.ConeGeometry(.085,.52,6),edgeMat,knifeGroup,[.5,.08,-.77],[0,0,Math.PI]);
+const gunGroup=new THREE.Group();weaponGroups.gun=gunGroup;viewModel.add(gunGroup);
+weaponPart(new THREE.BoxGeometry(.25,.2,.48),darkMetal,gunGroup,[.5,-.18,-.84]);
+weaponPart(new THREE.BoxGeometry(.16,.26,.18),gripMat,gunGroup,[.5,-.39,-.7],[.18,0,0]);
+weaponPart(new THREE.CylinderGeometry(.055,.055,.3,16),edgeMat,gunGroup,[.5,-.12,-1.12],[Math.PI/2,0,0]);
+weaponPart(new THREE.BoxGeometry(.11,.055,.25),glowMat,gunGroup,[.5,-.055,-.87]);
+weaponPart(new THREE.BoxGeometry(.19,.045,.16),darkMetal,gunGroup,[.5,-.055,-.68]);
+for(const group of Object.values(weaponGroups))group.visible=false;
+viewModel.visible=false;camera.add(viewModel);
+let selectedWeapon="axe",attackTimer=0,attackCooldown=0,attackPulse=null;
+function selectWeapon(name){
+ selectedWeapon=name;
+ for(const [key,group] of Object.entries(weaponGroups))group.visible=key===name;
+ const label=document.querySelector("#weaponButton");
+ if(label)label.textContent="WEAPON: "+name.toUpperCase();
+ if(hint)hint.textContent=name.toUpperCase()+" EQUIPPED";
+}
+selectWeapon("axe");
+function attack(){
+ if(attackCooldown>0)return;
+ attackTimer=.42;attackCooldown=.62;
+ if(selectedWeapon==="gun"){
+   const origin=new THREE.Vector3();camera.getWorldPosition(origin);
+   const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
+   const pulse=new THREE.Mesh(new THREE.SphereGeometry(.105,12,10),new THREE.MeshBasicMaterial({color:0x78e7f4}));
+   pulse.position.copy(origin).addScaledVector(direction,.9);scene.add(pulse);
+   attackPulse={mesh:pulse,direction,life:.48};
+ }else{
+   if(hint)hint.textContent=selectedWeapon==="axe"?"HEAVY SWING":"QUICK SLASH";
+ }
+}
+
 
 const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false, firstPerson: false, velocityX: 0, velocityZ: 0 };
 const keys = {};
@@ -1036,7 +1077,10 @@ document.querySelector("#weatherButton")?.addEventListener("click", e => {
   waterMaterial.roughness = state.weather === 2 ? .11 : state.weather === 1 ? .16 : .2;
 });
 document.querySelector("#soundButton")?.addEventListener("click", e => { state.sound = !state.sound; e.currentTarget.textContent = state.sound ? "SOUND: ON" : "SOUND: OFF"; });
-document.querySelector("#actionButton")?.addEventListener("click", () => { if(hint) hint.textContent = "KEEP EXPLORING THE FOREST"; });
+document.querySelector("#actionButton")?.addEventListener("click", () => { if(hint) hint.textContent = "INTERACT · APPROACH AN OBJECT"; });
+document.querySelector("#weaponButton")?.addEventListener("click",()=>{const order=["axe","gun","knife"];selectWeapon(order[(order.indexOf(selectedWeapon)+1)%order.length]);});
+document.querySelector("#attackButton")?.addEventListener("click",attack);
+addEventListener("keydown",e=>{if(e.repeat)return;if(e.key.toLowerCase()==="f")attack();if(e.key.toLowerCase()==="q"){const order=["axe","gun","knife"];selectWeapon(order[(order.indexOf(selectedWeapon)+1)%order.length]);}});
 document.querySelector("#gearButton")?.addEventListener("click", () => { sun.intensity = sun.intensity > 2 ? 1.2 : 2.2; });
 
 function resize(){
@@ -1057,6 +1101,20 @@ function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   if (survivorMixer) survivorMixer.update(dt);
+  attackCooldown=Math.max(0,attackCooldown-dt);
+  if(attackTimer>0){
+    attackTimer=Math.max(0,attackTimer-dt);
+    const swing= Math.sin((1-attackTimer/.42)*Math.PI);
+    const active=weaponGroups[selectedWeapon];
+    if(active){active.rotation.x=(selectedWeapon==="gun"?-.08:-.95)*swing;active.rotation.y=(selectedWeapon==="gun"?0:.22)*swing;}
+  }else{
+    for(const group of Object.values(weaponGroups)){group.rotation.set(0,0,0);}
+  }
+  if(attackPulse){
+    attackPulse.life-=dt;attackPulse.mesh.position.addScaledVector(attackPulse.direction,34*dt);
+    attackPulse.mesh.scale.setScalar(1+Math.max(0,.48-attackPulse.life)*1.6);
+    if(attackPulse.life<=0){scene.remove(attackPulse.mesh);attackPulse.mesh.geometry.dispose();attackPulse.mesh.material.dispose();attackPulse=null;}
+  }
   let forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joyY;
   let side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joyX;
   const inputLength = Math.hypot(forward, side);
