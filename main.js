@@ -1580,6 +1580,64 @@ pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.55, poolZ);
 pool.scale.set(1.45, 0.95, 1);
 scene.add(pool);
 
+// Crocodiles rest and drift quietly in the widened river pool.
+const riverCrocodiles = [];
+const crocHideMat = new THREE.MeshStandardMaterial({ color: 0x435b3d, roughness: 0.88 });
+const crocScaleMat = new THREE.MeshStandardMaterial({ color: 0x293d2b, roughness: 0.94 });
+const crocUnderMat = new THREE.MeshStandardMaterial({ color: 0x9a956c, roughness: 0.96 });
+const crocEyeMat = new THREE.MeshStandardMaterial({ color: 0xd4b84c, roughness: 0.5 });
+for (let i = 0; i < 2; i++) {
+  const croc = new THREE.Group();
+  const torso = new THREE.Mesh(new THREE.SphereGeometry(0.72, 14, 9), crocHideMat);
+  torso.scale.set(0.78, 0.42, 1.65);
+  torso.position.y = 0.02;
+  croc.add(torso);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.62, 12, 8), crocUnderMat);
+  belly.scale.set(0.72, 0.20, 1.45);
+  belly.position.set(0, -0.15, 0.02);
+  croc.add(belly);
+  const snout = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.22, 0.88), crocHideMat);
+  snout.position.set(0, 0.10, -1.05);
+  croc.add(snout);
+  const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.43, 0.09, 0.78), crocUnderMat);
+  jaw.position.set(0, -0.035, -1.08);
+  croc.add(jaw);
+  for (const side of [-1, 1]) {
+    const eyeBump = new THREE.Mesh(new THREE.SphereGeometry(0.105, 8, 6), crocHideMat);
+    eyeBump.position.set(side * 0.27, 0.25, -0.72);
+    croc.add(eyeBump);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), crocEyeMat);
+    eye.position.set(side * 0.30, 0.285, -0.75);
+    croc.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), monkeyDarkMat);
+    pupil.position.set(side * 0.31, 0.29, -0.78);
+    croc.add(pupil);
+    for (let k = 0; k < 4; k++) {
+      const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.24, 3, 6), crocHideMat);
+      leg.position.set(side * 0.49, -0.08, -0.38 + k * 0.34);
+      leg.rotation.z = side * 0.9;
+      croc.add(leg);
+    }
+  }
+  for (let k = 0; k < 7; k++) {
+    const scute = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.13, 4), crocScaleMat);
+    scute.position.set(0, 0.25, -0.15 + k * 0.22);
+    scute.rotation.x = Math.PI / 2;
+    croc.add(scute);
+  }
+  const tailSegments = [];
+  for (let k = 0; k < 5; k++) {
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.24 - k * 0.032, 0.42, 8), crocHideMat);
+    tail.rotation.x = -Math.PI / 2;
+    tail.position.set(0, 0, 0.78 + k * 0.34);
+    tail.scale.set(1, 1, 1.35);
+    croc.add(tail);
+    tailSegments.push(tail);
+  }
+  scene.add(croc);
+  riverCrocodiles.push({ croc, tailSegments, phase: i * Math.PI, radius: i === 0 ? 2.8 : 4.5 });
+}
+
 // Wet riverbanks: layered stones, moss cushions and broken foam at the water edge.
 const bankStoneGeo = new THREE.DodecahedronGeometry(1, 1);
 const bankStoneMat = new THREE.MeshPhysicalMaterial({
@@ -2478,6 +2536,17 @@ function animate(now = 0) {
     const graze=0.5+0.5*Math.sin(elapsed*0.34+item.phase);
     item.headPivot.rotation.x=graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase);
     item.tail.rotation.x=Math.PI/2+Math.sin(elapsed*2.1+item.phase)*0.16;
+  }
+  // Crocodiles drift around the pool with gentle bobbing and a slow tail sweep.
+  for (const item of riverCrocodiles) {
+    const swim = elapsed * 0.075 + item.phase;
+    const x = poolX + Math.cos(swim) * item.radius;
+    const z = poolZ + Math.sin(swim) * item.radius * 0.55;
+    item.croc.position.set(x, terrainHeight(poolX, poolZ) + 0.48 + Math.sin(elapsed * 1.3 + item.phase) * 0.035, z);
+    item.croc.rotation.y = -swim;
+    item.tailSegments.forEach((tail, index) => {
+      tail.rotation.y = Math.sin(elapsed * 1.7 + item.phase - index * 0.48) * (0.12 + index * 0.035);
+    });
   }
   // Snakes glide across the forest floor; each body segment follows the same
   // curved path with a small delay to create a continuous slithering motion.
