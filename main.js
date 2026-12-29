@@ -152,9 +152,9 @@ function makeTropicalLeafGeometry() {
   const rows = 7;
   for (let i = 0; i <= rows; i++) {
     const t = i / rows;
-    const width = Math.sin(Math.PI * t) * 0.16;
-    const y = t * 1.0;
-    vertices.push(-width, y, Math.sin(Math.PI*t)*0.035, 0, y, Math.sin(Math.PI*t)*0.075, width, y, Math.sin(Math.PI*t)*0.035);
+    const width = Math.sin(Math.PI * t) * 0.12;
+    const y = t * 0.78;
+    vertices.push(-width, y, Math.sin(Math.PI*t)*0.025, 0, y, Math.sin(Math.PI*t)*0.055, width, y, Math.sin(Math.PI*t)*0.025);
     uvs.push(0,t,0.5,t,1,t);
     if (i < rows) {
       const b = i * 3;
@@ -298,7 +298,7 @@ for (let i = 0; i < 82; i++) {
       const azimuth = rand()*Math.PI*2, elevation = (rand()-0.38)*1.35, radius = 0.18+rand()*0.72;
       leafDummy.position.set(center.x+Math.cos(azimuth)*radius,center.y+Math.sin(elevation)*radius,center.z+Math.sin(azimuth)*radius);
       leafDummy.rotation.set(-0.45+rand()*0.9,azimuth,(rand()-0.5)*0.8);
-      const size=0.62+rand()*0.72;
+      const size=0.38+rand()*0.34;
       leafDummy.scale.set(size,size*(0.8+rand()*0.45),size);
       leafDummy.updateMatrix(); leafBatch.setMatrixAt(leafIndex,leafDummy.matrix);
       leafBatch.setColorAt(leafIndex,new THREE.Color().setHSL(0.25+rand()*0.08,0.42+rand()*0.22,0.27+rand()*0.2));
