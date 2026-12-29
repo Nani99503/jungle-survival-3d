@@ -833,6 +833,138 @@ grass.instanceMatrix.needsUpdate = true;
   }
 }
 
+
+// CITY 3D ARCHITECTURE PASS: layered facades, framed glazing, balconies,
+// entrances, rooftop equipment, sidewalks and street-level detail.
+{
+  const specs=[
+    [59,-15,7,9,8],[66,15,8,12,9],[76,-18,10,15,10],[80,17,9,11,8],
+    [91,-15,11,19,12],[96,13,9,14,10],[105,-4,8,10,9],[108,19,7,8,8],
+    [73,1,8,8,8],[87,5,10,25,11]
+  ];
+  const frameMat=new THREE.MeshStandardMaterial({color:0xddd7c5,roughness:.72});
+  const glassMat=new THREE.MeshPhysicalMaterial({color:0x6d9da5,metalness:.22,roughness:.19,clearcoat:.85,clearcoatRoughness:.12});
+  const darkGlass=new THREE.MeshPhysicalMaterial({color:0x263e49,metalness:.28,roughness:.24,clearcoat:.65});
+  const concreteMat=new THREE.MeshStandardMaterial({color:0x77766b,roughness:.95});
+  const metalMat=new THREE.MeshStandardMaterial({color:0x3e4948,metalness:.72,roughness:.38});
+  const doorMat=new THREE.MeshStandardMaterial({color:0x493a2b,roughness:.72});
+  const signMat=new THREE.MeshStandardMaterial({color:0x263c3b,roughness:.6,metalness:.12});
+  const trimMat=new THREE.MeshStandardMaterial({color:0xc6bda8,roughness:.84});
+  for(let bi=0;bi<specs.length;bi++){
+    const [x,z,w,h,d]=specs[bi],base=heightAt(x,z);
+    // Main entrance, recessed surround and raised entry steps.
+    const doorW=Math.min(1.45,w*.24);
+    const entry=new THREE.Mesh(new THREE.BoxGeometry(doorW+.28,2.45,.12),frameMat);
+    entry.position.set(x-w*.18,base+1.225,z+d/2+.075);scene.add(entry);
+    const door=new THREE.Mesh(new THREE.BoxGeometry(doorW,2.25,.07),doorMat);
+    door.position.set(x-w*.18,base+1.125,z+d/2+.15);scene.add(door);
+    const handle=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),metalMat);
+    handle.position.set(x-w*.18+doorW*.34,base+1.1,z+d/2+.2);scene.add(handle);
+    const step=new THREE.Mesh(new THREE.BoxGeometry(doorW+1.1,.16,.72),concreteMat);
+    step.position.set(x-w*.18,base+.08,z+d/2+.48);scene.add(step);
+    // Projecting window frames and reflective inset glass on the street facade.
+    const cols=Math.max(2,Math.floor(w/2.25)),rows=Math.max(2,Math.floor((h-1.4)/2.45));
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      const wx=x-w/2+(col+.5)*w/cols,wy=base+1.25+row*2.25;
+      if(wy>base+h-1.05)continue;
+      const ww=Math.min(1.12,w/cols*.76),wh=1.28;
+      const frame=new THREE.Mesh(new THREE.BoxGeometry(ww+.16,wh+.16,.13),frameMat);
+      frame.position.set(wx,wy,z+d/2+.09);scene.add(frame);
+      const pane=new THREE.Mesh(new THREE.PlaneGeometry(ww,wh),bi%3===0?darkGlass:glassMat);
+      pane.position.set(wx,wy,z+d/2+.165);scene.add(pane);
+      const mullion=new THREE.Mesh(new THREE.BoxGeometry(.045,wh,.035),trimMat);
+      mullion.position.set(wx,wy,z+d/2+.19);scene.add(mullion);
+      const sill=new THREE.Mesh(new THREE.BoxGeometry(ww+.3,.1,.28),concreteMat);
+      sill.position.set(wx,wy-wh/2-.09,z+d/2+.19);scene.add(sill);
+      // Slim balcony slabs and railings on selected upper floors.
+      if((bi+row+col)%4===0 && row>0){
+        const balcony=new THREE.Mesh(new THREE.BoxGeometry(ww+.65,.14,.72),concreteMat);
+        balcony.position.set(wx,wy-.76,z+d/2+.42);scene.add(balcony);
+        const rail=new THREE.Mesh(new THREE.BoxGeometry(ww+.55,.055,.055),metalMat);
+        rail.position.set(wx,wy-.22,z+d/2+.73);scene.add(rail);
+        for(let post=0;post<4;post++){
+          const p=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.52,6),metalMat);
+          p.position.set(wx-(ww+.45)/2+post*(ww+.45)/3,wy-.49,z+d/2+.73);scene.add(p);
+        }
+      }
+    }
+    // Horizontal floor bands and corner pilasters add architectural scale.
+    for(let floor=1;floor<Math.floor(h/3);floor++){
+      const band=new THREE.Mesh(new THREE.BoxGeometry(w+.12,.095,d+.12),trimMat);
+      band.position.set(x,base+floor*2.85,z);scene.add(band);
+    }
+    for(const sx of [-1,1]){
+      const pilaster=new THREE.Mesh(new THREE.BoxGeometry(.16,h,d+.12),concreteMat);
+      pilaster.position.set(x+sx*(w/2-.12),base+h/2,z);scene.add(pilaster);
+    }
+    // Roof parapet, service pipes and rooftop water tank.
+    const parapet=new THREE.Mesh(new THREE.BoxGeometry(w+.28,.48,d+.28),concreteMat);
+    parapet.position.set(x,base+h+.24,z);scene.add(parapet);
+    const roofTop=new THREE.Mesh(new THREE.BoxGeometry(w-.25,.08,d-.25),trimMat);
+    roofTop.position.set(x,base+h+.5,z);scene.add(roofTop);
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(.62,.68,1.45,16),new THREE.MeshStandardMaterial({color:0x536b70,metalness:.38,roughness:.48}));
+    tank.position.set(x+w*.23,base+h+1.27,z-d*.18);scene.add(tank);
+    const tankCap=new THREE.Mesh(new THREE.CylinderGeometry(.64,.64,.12,16),metalMat);
+    tankCap.position.set(x+w*.23,base+h+2.05,z-d*.18);scene.add(tankCap);
+    // Small signboard and canopy for street-facing buildings.
+    if(bi%2===0){
+      const canopy=new THREE.Mesh(new THREE.BoxGeometry(w*.62,.16,.95),signMat);
+      canopy.position.set(x,base+3.15,z+d/2+.55);scene.add(canopy);
+      const sign=new THREE.Mesh(new THREE.BoxGeometry(w*.56,.58,.1),signMat);
+      sign.position.set(x,base+4.05,z+d/2+.12);scene.add(sign);
+      for(let awn=0;awn<3;awn++){
+        const support=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.82,6),metalMat);
+        support.position.set(x-w*.25+awn*w*.25,base+2.65,z+d/2+.83);scene.add(support);
+      }
+    }
+    // Exterior AC condenser units and drain pipes.
+    if(bi%3!==1){
+      const ac=new THREE.Mesh(new THREE.BoxGeometry(.85,.58,.38),new THREE.MeshStandardMaterial({color:0x9a9c94,metalness:.25,roughness:.7}));
+      ac.position.set(x+w*.27,base+2.15,z+d/2+.27);scene.add(ac);
+      const fan=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.035,12),metalMat);
+      fan.rotation.x=Math.PI/2;fan.position.set(x+w*.27,base+2.15,z+d/2+.48);scene.add(fan);
+    }
+  }
+  // Raised pavements and kerbs run along both sides of the town road.
+  const pavementMat=new THREE.MeshStandardMaterial({color:0x8b897c,roughness:.94});
+  const kerbMat=new THREE.MeshStandardMaterial({color:0xb8b4a4,roughness:.9});
+  for(const side of [-1,1]){
+    const sidewalk=new THREE.Mesh(new THREE.BoxGeometry(72,.22,1.35),pavementMat);
+    sidewalk.position.set(72,heightAt(72,side*5.15)+.12,side*5.15);scene.add(sidewalk);
+    const kerb=new THREE.Mesh(new THREE.BoxGeometry(72,.2,.2),kerbMat);
+    kerb.position.set(72,heightAt(72,side*4.38)+.13,side*4.38);scene.add(kerb);
+    for(let x=40;x<108;x+=4){
+      const joint=new THREE.Mesh(new THREE.BoxGeometry(.035,.012,1.12),concreteMat);
+      joint.position.set(x,heightAt(x,side*5.15)+.235,side*5.15);scene.add(joint);
+    }
+  }
+  // Crosswalk bars and a small junction apron make the road read as a 3D town street.
+  const markingMat=new THREE.MeshStandardMaterial({color:0xe5e0cf,roughness:.85});
+  for(let i=0;i<7;i++){
+    const stripe=new THREE.Mesh(new THREE.BoxGeometry(.62,.025,5.9),markingMat);
+    stripe.position.set(68+i*.95,heightAt(68+i*.95,2)+.075,2);scene.add(stripe);
+  }
+  // Utility poles, overhead cables and drain covers add scale to the streetscape.
+  const cableMat=new THREE.MeshStandardMaterial({color:0x202a2b,metalness:.35,roughness:.7});
+  for(let i=0;i<4;i++){
+    const x=51+i*17,z=-9;
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.065,.09,6.8,8),metalMat);
+    pole.position.set(x,heightAt(x,z)+3.4,z);scene.add(pole);
+    const crossArm=new THREE.Mesh(new THREE.BoxGeometry(1.5,.09,.1),metalMat);
+    crossArm.position.set(x,heightAt(x,z)+6.45,z);scene.add(crossArm);
+    const cableCurve=new THREE.CatmullRomCurve3([
+      new THREE.Vector3(x-8,heightAt(x-8,z)+6.25,z),
+      new THREE.Vector3(x,heightAt(x,z)+5.95,z-.15),
+      new THREE.Vector3(x+8,heightAt(x+8,z)+6.25,z)
+    ]);
+    const cable=new THREE.Mesh(new THREE.TubeGeometry(cableCurve,18,.018,5,false),cableMat);scene.add(cable);
+  }
+  for(let i=0;i<5;i++){
+    const cover=new THREE.Mesh(new THREE.CylinderGeometry(.32,.32,.035,20),metalMat);
+    cover.position.set(45+i*13,heightAt(45+i*13,6.2)+.26,6.2);scene.add(cover);
+  }
+}
+
 if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 grass.receiveShadow = false;
 scene.add(grass);
