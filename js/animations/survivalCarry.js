@@ -150,7 +150,6 @@ export class SurvivalCarryController {
 
     if (this.phase === "pickup" || this.phase === "drop") {
       const reach = this.phase === "pickup" ? 1 : -1;
-      player.position.y -= pose * 0.075;
       chest.rotation.x = -0.14 * pose * reach;
       playerArms[0].rotation.x = -0.82 * pose * reach;
       playerArms[1].rotation.x = -0.82 * pose * reach;
