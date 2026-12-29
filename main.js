@@ -1673,6 +1673,58 @@ pool.position.set(poolX, terrainHeight(poolX, poolZ) + 0.55, poolZ);
 pool.scale.set(1.45, 0.95, 1);
 scene.add(pool);
 
+// Freshwater life beneath the pool surface: small fish and aquatic plant clusters.
+const poolFish = [];
+const aquaticPlantGroups = [];
+const fishBodyMats = [0xd5a84c,0x4d9db1,0xc96f4e].map(color =>
+  new THREE.MeshStandardMaterial({ color, roughness: 0.58, metalness: 0.04 })
+);
+const fishFinMat = new THREE.MeshStandardMaterial({ color: 0x9bc4a0, roughness: 0.7, side: THREE.DoubleSide });
+const aquaticLeafMat = new THREE.MeshStandardMaterial({ color: 0x397b55, roughness: 0.9, side: THREE.DoubleSide });
+const waterY = terrainHeight(poolX, poolZ) + 0.55;
+for (let i = 0; i < 7; i++) {
+  const fish = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.16, 10, 7), fishBodyMats[i % fishBodyMats.length]);
+  body.scale.set(0.72, 0.7, 1.35);
+  fish.add(body);
+  const tail = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), fishFinMat);
+  tail.scale.set(0.16, 0.85, 1.0);
+  tail.position.z = 0.23;
+  fish.add(tail);
+  const dorsal = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.18, 5), fishFinMat);
+  dorsal.position.y = 0.12;
+  dorsal.rotation.x = -Math.PI / 2;
+  fish.add(dorsal);
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), monkeyDarkMat);
+  eye.position.set(0.085, 0.035, -0.13);
+  fish.add(eye);
+  const eye2 = eye.clone();
+  eye2.position.x = -0.085;
+  fish.add(eye2);
+  scene.add(fish);
+  poolFish.push({ fish, tail, phase: i * 1.47, radius: 1.5 + (i % 4) * 0.9, jumpPhase: i * 2.3 });
+}
+for (let i = 0; i < 5; i++) {
+  const plant = new THREE.Group();
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.045, 0.62, 6), aquaticLeafMat);
+  stem.position.y = 0.31;
+  plant.add(stem);
+  for (let j = 0; j < 4; j++) {
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 5), aquaticLeafMat);
+    leaf.scale.set(0.28, 0.08, 0.9);
+    leaf.position.set(Math.cos(j * Math.PI * 0.5) * 0.18, 0.22 + j * 0.08, Math.sin(j * Math.PI * 0.5) * 0.18);
+    leaf.rotation.y = -j * Math.PI * 0.5;
+    plant.add(leaf);
+  }
+  const angle = i * 1.256;
+  const radius = 3.4 + (i % 2) * 1.1;
+  const x = poolX + Math.cos(angle) * radius;
+  const z = poolZ + Math.sin(angle) * radius * 0.58;
+  plant.position.set(x, terrainHeight(poolX, poolZ) + 0.04, z);
+  scene.add(plant);
+  aquaticPlantGroups.push({ plant, phase: i * 1.2 });
+}
+
 // Crocodiles rest and drift quietly in the widened river pool.
 const riverCrocodiles = [];
 const crocHideMat = new THREE.MeshStandardMaterial({ color: 0x435b3d, roughness: 0.88 });
@@ -2847,6 +2899,22 @@ function animate(now = 0) {
     item.frog.position.set(x, terrainHeight(x, z) + 0.16 + hop * 0.48, z);
     item.frog.rotation.y = angle + Math.PI * 0.5;
     item.frog.rotation.z = hop * 0.22;
+  }
+  // Small fish circle underwater; occasional leaps create a brief surface splash arc.
+  for (const item of poolFish) {
+    const swim = elapsed * 0.42 + item.phase;
+    const x = poolX + Math.cos(swim) * item.radius;
+    const z = poolZ + Math.sin(swim * 1.35) * item.radius * 0.58;
+    const leap = Math.pow(Math.max(0, Math.sin(elapsed * 0.55 + item.jumpPhase)), 14);
+    item.fish.position.set(x, waterY - 0.28 + Math.sin(elapsed * 2.0 + item.phase) * 0.045 + leap * 0.72, z);
+    item.fish.rotation.y = -swim + Math.PI;
+    item.fish.rotation.x = leap * 0.75;
+    item.tail.rotation.y = Math.sin(elapsed * 11 + item.phase) * 0.5;
+  }
+  // Aquatic plants gently sway below the waterline.
+  for (const item of aquaticPlantGroups) {
+    item.plant.rotation.z = Math.sin(elapsed * 1.1 + item.phase) * 0.07;
+    item.plant.rotation.x = Math.cos(elapsed * 0.8 + item.phase) * 0.045;
   }
   // Turtles paddle in a slow loop near the shallow pool edge.
   for (const item of riverTurtles) {
