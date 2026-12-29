@@ -1,5 +1,4 @@
 import * as THREE from "three";
-import { BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 
 const mount = document.querySelector("#scene");
 const waterVision = document.querySelector("#waterVision");
@@ -184,6 +183,11 @@ let composer = null;
 let weatherHueSaturation = null;
 let weatherBrightnessContrast = null;
 try {
+  // Optional visual effects must never prevent the core game from starting.
+  const {
+    BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass,
+    HueSaturationEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect
+  } = await import("postprocessing");
   const bloomEffect = new BloomEffect({
     intensity: isMobileDevice ? 0.42 : 0.58,
     luminanceThreshold: 0.76,
