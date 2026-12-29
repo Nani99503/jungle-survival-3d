@@ -215,6 +215,16 @@ fernInstances.instanceMatrix.needsUpdate = true;
 scene.add(fernInstances);
 
 
+const shirtMat = new THREE.MeshStandardMaterial({color:0x3f5140,roughness:0.92});
+const vestMat = new THREE.MeshStandardMaterial({color:0x28382c,roughness:0.95});
+const pantsMat = new THREE.MeshStandardMaterial({color:0x343a32,roughness:0.96});
+const bootMat = new THREE.MeshStandardMaterial({color:0x29251f,roughness:0.95});
+const strapMat = new THREE.MeshStandardMaterial({color:0x9a7548,roughness:0.9});
+const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xe8e4d5,roughness:0.55});
+const pupilMat = new THREE.MeshStandardMaterial({color:0x171b17,roughness:0.35});
+const detailMat = new THREE.MeshStandardMaterial({color:0x4a2e22,roughness:0.8});
+const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,roughness:0.32});
+
 const player = new THREE.Group();
 const bodyMat = new THREE.MeshStandardMaterial({ color: 0x526b48, roughness: 0.85 });
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xc58b65, roughness: 0.9 });
@@ -232,15 +242,6 @@ for (const x of [-0.2, 0.2]) {
 scene.add(player);
 
 // Detailed third-person survivor: layered clothes, face, backpack, arms and boots.
-const shirtMat = new THREE.MeshStandardMaterial({color:0x3f5140,roughness:0.92});
-const vestMat = new THREE.MeshStandardMaterial({color:0x28382c,roughness:0.95});
-const pantsMat = new THREE.MeshStandardMaterial({color:0x343a32,roughness:0.96});
-const bootMat = new THREE.MeshStandardMaterial({color:0x29251f,roughness:0.95});
-const strapMat = new THREE.MeshStandardMaterial({color:0x9a7548,roughness:0.9});
-const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xe8e4d5,roughness:0.55});
-const pupilMat = new THREE.MeshStandardMaterial({color:0x171b17,roughness:0.35});
-const detailMat = new THREE.MeshStandardMaterial({color:0x4a2e22,roughness:0.8});
-const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,roughness:0.32});
 const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.42,12,24),shirtMat);
 chest.position.set(0,1.42,0.015); chest.scale.set(1,1,0.72); chest.castShadow=true; player.add(chest);
 // Neck and shoulder transitions soften the mannequin-like silhouette.
@@ -464,7 +465,7 @@ const axeHead=new THREE.Mesh(new THREE.BoxGeometry(0.27,0.19,0.075),toolSteel);
 axeHead.position.set(0.68,-0.08,-0.82); axeHead.rotation.z=-0.25; viewModel.add(axeHead);
 viewModel.visible=false; camera.add(viewModel);
 
-const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false, firstPerson: false };
+const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false, firstPerson: false, velocityX: 0, velocityZ: 0 };
 const keys = {};
 let joyX = 0, joyY = 0, dragging = false, lastX = 0, lookPitch = 0;
 const joystick = document.querySelector("#joystick");
@@ -533,12 +534,18 @@ function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
   if (survivorMixer) survivorMixer.update(dt);
-  const forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joyY;
-  const side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joyX;
-  state.moving = Math.abs(forward) + Math.abs(side) > 0.08;
-  const speed = state.running ? 10 : 5.5;
-  state.x += (Math.sin(state.yaw) * forward + Math.cos(state.yaw) * side) * speed * dt;
-  state.z += (Math.cos(state.yaw) * forward - Math.sin(state.yaw) * side) * speed * dt;
+  let forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joyY;
+  let side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joyX;
+  const inputLength = Math.hypot(forward, side);
+  if (inputLength > 1) { forward /= inputLength; side /= inputLength; }
+  state.moving = inputLength > 0.08;
+  const speed = state.running ? 8.2 : 4.6;
+  const targetVX = (Math.sin(state.yaw) * forward + Math.cos(state.yaw) * side) * speed;
+  const targetVZ = (Math.cos(state.yaw) * forward - Math.sin(state.yaw) * side) * speed;
+  state.velocityX = THREE.MathUtils.damp(state.velocityX || 0, targetVX, state.moving ? 12 : 16, dt);
+  state.velocityZ = THREE.MathUtils.damp(state.velocityZ || 0, targetVZ, state.moving ? 12 : 16, dt);
+  state.x += state.velocityX * dt;
+  state.z += state.velocityZ * dt;
   state.jump = Math.max(0, state.jump - dt * 1.7);
   const gaitRate=state.running?13.2:9.2,gaitPhase=clock.elapsedTime*gaitRate;
   const gaitAmount=state.moving?(state.running?1:.78):0;
