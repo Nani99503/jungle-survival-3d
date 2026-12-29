@@ -759,13 +759,62 @@ for (let i = 0; i < grassCount; i++) {
 }
 grass.instanceMatrix.needsUpdate = true;
 
+
+// Shared procedural PBR texture set for the city: concrete, plaster, asphalt and masonry.
+function makeCityPBRMaterial(baseHex,kind="concrete",repeatX=2,repeatY=2){
+  const size=512,canvas=document.createElement("canvas");canvas.width=canvas.height=size;
+  const ctx=canvas.getContext("2d"),base=new THREE.Color(baseHex);
+  const channel=v=>Math.round(THREE.MathUtils.clamp(v,0,1)*255);
+  ctx.fillStyle="#"+base.getHexString();ctx.fillRect(0,0,size,size);
+  let q=(baseHex+kind.length*9773) % 2147483647;if(q<1)q=8173;
+  const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
+  // Fine grain, pores, weather streaks and aggregate flecks vary by surface type.
+  for(let i=0;i<(kind==="asphalt"?11500:kind==="plaster"?4200:6800);i++){
+    const x=rnd()*size,y=rnd()*size,r=kind==="asphalt"?.4+rnd()*2.8:.5+rnd()*3.8;
+    const shade=(rnd()-.5)*(kind==="asphalt"?.22:.16);
+    ctx.fillStyle=shade>0?"rgba(225,220,202,"+Math.abs(shade)+")":"rgba(20,24,22,"+Math.abs(shade)+")";
+    ctx.beginPath();ctx.ellipse(x,y,r*(.7+rnd()),r*(.6+rnd()),rnd()*Math.PI,0,Math.PI*2);ctx.fill();
+  }
+  if(kind==="plaster"||kind==="concrete"||kind==="masonry"){
+    for(let i=0;i<180;i++){
+      const x=rnd()*size,y=rnd()*size;
+      ctx.strokeStyle="rgba(35,32,27,"+(.035+rnd()*.09)+")";ctx.lineWidth=.5+rnd()*1.4;
+      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(rnd()-.5)*8,y+5+rnd()*34);ctx.stroke();
+    }
+  }
+  if(kind==="masonry"){
+    ctx.strokeStyle="rgba(45,40,33,.28)";ctx.lineWidth=2;
+    for(let y=0,row=0;y<size;y+=42,row++){
+      ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y);ctx.stroke();
+      for(let x=(row%2)*38;x<size;x+=76){ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x,y+42);ctx.stroke();}
+    }
+  }
+  const albedo=new THREE.CanvasTexture(canvas);albedo.colorSpace=THREE.SRGBColorSpace;
+  albedo.wrapS=albedo.wrapT=THREE.RepeatWrapping;albedo.repeat.set(repeatX,repeatY);albedo.anisotropy=8;
+  const height=makeHeightTexture(albedo,kind==="asphalt"?.8:1.15);
+  const maps=makePBRCompanions(height,albedo,kind==="asphalt"?3.4:2.5);
+  return new THREE.MeshStandardMaterial({color:0xffffff,map:albedo,normalMap:maps.normalMap,normalScale:new THREE.Vector2(kind==="asphalt"?.32:.58,kind==="asphalt"?.32:.58),roughnessMap:maps.roughnessMap,aoMap:maps.aoMap,aoMapIntensity:.62,bumpMap:height,bumpScale:kind==="asphalt"?.018:.035,roughness:kind==="asphalt"?.96:.88,metalness:0,envMapIntensity:.42});
+}
+const cityAsphaltPBR=makeCityPBRMaterial(0x343a39,"asphalt",5,1.4);
+const cityConcretePBR=makeCityPBRMaterial(0x858477,"concrete",3,3);
+const cityPlasterPBR=[
+  makeCityPBRMaterial(0xb1ad9e,"plaster",2,2),
+  makeCityPBRMaterial(0xb8aa94,"plaster",2,2),
+  makeCityPBRMaterial(0x929e9a,"concrete",2,2),
+  makeCityPBRMaterial(0xc0b8a5,"plaster",2,2),
+  makeCityPBRMaterial(0x9eaaa4,"concrete",2,2),
+  makeCityPBRMaterial(0xb4b0a1,"masonry",2,2)
+];
+const cityRoofPBR=makeCityPBRMaterial(0x555b57,"concrete",2,2);
+const cityPavementPBR=makeCityPBRMaterial(0x8b897c,"concrete",4,2);
+
 // SMALL CITY ON THE EASTERN OUTSKIRTS: a low-rise edge district beyond the dense jungle.
 {
   const cityX=82, cityZ=2;
-  const asphaltMat=new THREE.MeshStandardMaterial({color:0x303735,roughness:0.94});
+  const asphaltMat=cityAsphaltPBR;
   const road=new THREE.Mesh(new THREE.PlaneGeometry(72,7),asphaltMat);
   road.rotation.x=-Math.PI/2;road.position.set(72,heightAt(72,cityZ)+0.035,cityZ);scene.add(road);
-  const shoulderMat=new THREE.MeshStandardMaterial({color:0x777567,roughness:1});
+  const shoulderMat=cityConcretePBR;
   for(const side of [-1,1]){
     const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(72,1.25),shoulderMat);
     shoulder.rotation.x=-Math.PI/2;shoulder.position.set(72,heightAt(72,cityZ+side*4.05)+0.02,cityZ+side*4.05);scene.add(shoulder);
@@ -780,7 +829,7 @@ grass.instanceMatrix.needsUpdate = true;
     new THREE.MeshStandardMaterial({color:0x263d48,roughness:0.3,metalness:0.12,emissive:0x101d25}),
     new THREE.MeshStandardMaterial({color:0x78918e,roughness:0.28,metalness:0.18})
   ];
-  const roofMat=new THREE.MeshStandardMaterial({color:0x555b57,roughness:0.9});
+  const roofMat=cityRoofPBR;
   const buildingSpecs=[
     [59,-15,7,9,8],[66,15,8,12,9],[76,-18,10,15,10],[80,17,9,11,8],
     [91,-15,11,19,12],[96,13,9,14,10],[105,-4,8,10,9],[108,19,7,8,8],
@@ -789,7 +838,7 @@ grass.instanceMatrix.needsUpdate = true;
   for(let bi=0;bi<buildingSpecs.length;bi++){
     const [x,z,w,h,d]=buildingSpecs[bi],base=heightAt(x,z);
     const group=new THREE.Group();
-    const facade=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:facades[bi%facades.length],roughness:0.88}));
+    const facade=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),cityPlasterPBR[bi%cityPlasterPBR.length]);
     facade.position.y=h/2;facade.castShadow=true;facade.receiveShadow=true;group.add(facade);
     const roof=new THREE.Mesh(new THREE.BoxGeometry(w+0.18,0.22,d+0.18),roofMat);
     roof.position.y=h+0.11;roof.castShadow=true;group.add(roof);
@@ -845,7 +894,7 @@ grass.instanceMatrix.needsUpdate = true;
   const frameMat=new THREE.MeshStandardMaterial({color:0xddd7c5,roughness:.72});
   const glassMat=new THREE.MeshPhysicalMaterial({color:0x6d9da5,metalness:.22,roughness:.19,clearcoat:.85,clearcoatRoughness:.12});
   const darkGlass=new THREE.MeshPhysicalMaterial({color:0x263e49,metalness:.28,roughness:.24,clearcoat:.65});
-  const concreteMat=new THREE.MeshStandardMaterial({color:0x77766b,roughness:.95});
+  const concreteMat=cityConcretePBR;
   const metalMat=new THREE.MeshStandardMaterial({color:0x3e4948,metalness:.72,roughness:.38});
   const doorMat=new THREE.MeshStandardMaterial({color:0x493a2b,roughness:.72});
   const signMat=new THREE.MeshStandardMaterial({color:0x263c3b,roughness:.6,metalness:.12});
@@ -926,7 +975,7 @@ grass.instanceMatrix.needsUpdate = true;
     }
   }
   // Raised pavements and kerbs run along both sides of the town road.
-  const pavementMat=new THREE.MeshStandardMaterial({color:0x8b897c,roughness:.94});
+  const pavementMat=cityPavementPBR;
   const kerbMat=new THREE.MeshStandardMaterial({color:0xb8b4a4,roughness:.9});
   for(const side of [-1,1]){
     const sidewalk=new THREE.Mesh(new THREE.BoxGeometry(72,.22,1.35),pavementMat);
