@@ -186,9 +186,10 @@ const shaftMaterial = new THREE.ShaderMaterial({
       float radial = length(vLocal.xz) / max(radiusAtHeight, 0.001);
       float softCore = 1.0 - smoothstep(0.12, 1.0, radial);
       float edgeFade = smoothstep(0.0, 0.16, vHeight) * (1.0 - smoothstep(0.72, 1.0, vHeight));
-      float shimmer = 0.88 + 0.12 * sin(uTime * 0.7 + vLocal.y * 0.22);
-      float alpha = softCore * edgeFade * shimmer * 0.105;
-      vec3 warmLight = vec3(0.78, 0.88, 0.61);
+      float shimmer = 0.84 + 0.16 * sin(uTime * 0.7 + vLocal.y * 0.22);
+      float canopyPulse = 0.92 + 0.08 * sin(uTime * 0.19 + vLocal.x * 0.12 + vLocal.z * 0.08);
+      float alpha = softCore * edgeFade * shimmer * canopyPulse * 0.115;
+      vec3 warmLight = vec3(0.82, 0.91, 0.68);
       gl_FragColor = vec4(warmLight, alpha);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
@@ -2224,7 +2225,10 @@ function animate(now = 0) {
   for (const mist of mistLayers) {
     mist.position.x = mist.userData.baseX + Math.sin(elapsed * 0.075 + mist.userData.phase) * 1.8;
     mist.position.z += Math.sin(elapsed * 0.045 + mist.userData.phase) * 0.0015;
-    mist.material.opacity = 0.16 + (0.04 * (0.5 + 0.5 * Math.sin(elapsed * 0.22 + mist.userData.phase)));
+    mist.position.y = 1.1 + (mist.userData.phase % 3) * 0.12
+      + Math.sin(elapsed * 0.16 + mist.userData.phase) * 0.10;
+    const mistBreath = 0.5 + 0.5 * Math.sin(elapsed * 0.22 + mist.userData.phase);
+    mist.material.opacity = 0.15 + 0.075 * mistBreath;
   }
   // Soft canopy sway simulates a light breeze without moving tree bases.
   for (const tree of trees.children) {
