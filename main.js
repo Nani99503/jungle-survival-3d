@@ -781,6 +781,62 @@ for (let i = 0; i < (190); i++) {
   tree.updateMatrixWorld(true);
 }
 
+// Small canopy monkeys cling to selected trunks and move naturally in the trees.
+const canopyMonkeys = [];
+const monkeyFurMat = new THREE.MeshStandardMaterial({ color: 0x6a4934, roughness: 0.94 });
+const monkeyFaceMat = new THREE.MeshStandardMaterial({ color: 0xb98d69, roughness: 0.98 });
+const monkeyDarkMat = new THREE.MeshStandardMaterial({ color: 0x241b17, roughness: 0.9 });
+const monkeyBodyGeo = new THREE.SphereGeometry(0.19, 10, 8);
+const monkeyHeadGeo = new THREE.SphereGeometry(0.14, 10, 8);
+const monkeyLimbGeo = new THREE.CapsuleGeometry(0.045, 0.24, 3, 5);
+for (let i = 0; i < 4; i++) {
+  const hostTree = trees.children[(i * 37 + 12) % trees.children.length];
+  if (!hostTree) continue;
+  const trunkHeight = hostTree.children.find(child => child.geometry?.parameters?.height)?.geometry.parameters.height || 6;
+  const monkey = new THREE.Group();
+  const torso = new THREE.Mesh(monkeyBodyGeo, monkeyFurMat);
+  torso.scale.set(0.82, 1.18, 0.72);
+  monkey.add(torso);
+  const head = new THREE.Mesh(monkeyHeadGeo, monkeyFaceMat);
+  head.position.set(0, 0.25, -0.035);
+  monkey.add(head);
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.045, 7, 5), monkeyFaceMat);
+    ear.position.set(side * 0.125, 0.27, -0.02);
+    monkey.add(ear);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), monkeyDarkMat);
+    eye.position.set(side * 0.052, 0.27, -0.158);
+    monkey.add(eye);
+  }
+  const arms = [];
+  for (const side of [-1, 1]) {
+    const arm = new THREE.Group();
+    arm.position.set(side * 0.14, 0.12, -0.015);
+    const limb = new THREE.Mesh(monkeyLimbGeo, monkeyFurMat);
+    limb.rotation.z = side * -0.65;
+    limb.position.y = -0.13;
+    arm.add(limb);
+    monkey.add(arm);
+    arms.push(arm);
+    const leg = new THREE.Mesh(monkeyLimbGeo, monkeyFurMat);
+    leg.position.set(side * 0.11, -0.25, 0.025);
+    leg.rotation.z = side * 0.38;
+    monkey.add(leg);
+  }
+  const tailCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(0, -0.08, 0.12),
+    new THREE.Vector3(0.12, -0.24, 0.22),
+    new THREE.Vector3(0.05, -0.38, 0.34),
+    new THREE.Vector3(-0.10, -0.32, 0.42)
+  ]);
+  const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 10, 0.025, 5, false), monkeyFurMat);
+  monkey.add(tail);
+  monkey.position.set(Math.cos(i * 2.4) * 0.42, trunkHeight * (0.48 + (i % 3) * 0.10), Math.sin(i * 2.4) * 0.42);
+  monkey.rotation.y = i * 1.7;
+  hostTree.add(monkey);
+  canopyMonkeys.push({ monkey, arms, baseY: monkey.position.y, phase: i * 1.9, climb: 0.18 + i * 0.025 });
+}
+
 branchCollars.count = branchCollarIndex;
 branchCollars.instanceMatrix.needsUpdate = true;
 branchCollars.computeBoundingSphere();
@@ -2367,6 +2423,16 @@ function animate(now = 0) {
     const flap = Math.sin(elapsed * 13.5 + item.phase) * 0.72;
     item.leftPivot.rotation.z = flap;
     item.rightPivot.rotation.z = -flap;
+  }
+  // Canopy monkeys climb in short bursts and swing their arms while holding the trunks.
+  for (const item of canopyMonkeys) {
+    const climbCycle = elapsed * item.climb + item.phase;
+    const burst = Math.max(0, Math.sin(climbCycle * 0.72));
+    item.monkey.position.y = item.baseY + burst * 0.48 + Math.sin(climbCycle * 2.1) * 0.055;
+    item.monkey.rotation.z = Math.sin(climbCycle * 1.8) * 0.10;
+    item.monkey.rotation.y += Math.sin(climbCycle * 0.35) * 0.0008;
+    item.arms[0].rotation.z = Math.sin(elapsed * 3.4 + item.phase) * 0.42 - 0.28;
+    item.arms[1].rotation.z = -Math.sin(elapsed * 3.4 + item.phase + 1.1) * 0.42 + 0.28;
   }
   // Deer wander slowly through nearby clearings, pausing to look around and graze.
   for(const item of forestDeer){
