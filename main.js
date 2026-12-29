@@ -126,8 +126,10 @@ const leafGeo = makeTropicalLeafGeometry();
 function makeBarkTexture(){
  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");g.fillStyle="#493321";g.fillRect(0,0,256,512);
  let q=9137;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
- for(let i=0;i<95;i++){const x=rnd()*256,w=1+rnd()*7;g.fillStyle=["#65472d","#755235","#38291f","#8a633d"][Math.floor(rnd()*4)];g.globalAlpha=.18+rnd()*.38;g.fillRect(x,0,w,512);}g.globalAlpha=1;
- for(let i=0;i<120;i++){g.strokeStyle="rgba(24,18,12,.24)";g.lineWidth=.5+rnd()*1.5;const x=rnd()*256;g.beginPath();g.moveTo(x,rnd()*512);g.lineTo(x+(rnd()-.5)*9,rnd()*512);g.stroke();}
+ for(let i=0;i<150;i++){const x=rnd()*256,w=1+rnd()*8;g.fillStyle=["#65472d","#755235","#38291f","#8a633d","#9a7047"][Math.floor(rnd()*5)];g.globalAlpha=.16+rnd()*.4;g.fillRect(x,0,w,512);}g.globalAlpha=1;
+ // Long split grooves, broken ridges and dark knot scars create layered bark relief.
+ for(let i=0;i<210;i++){const x=rnd()*256,y=rnd()*512;g.strokeStyle=i%3?"rgba(20,14,9,.34)":"rgba(190,143,88,.22)";g.lineWidth=.6+rnd()*2.2;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+(rnd()-.5)*8,y+35,x+(rnd()-.5)*12,y+75,x+(rnd()-.5)*5,y+110);g.stroke();}
+ for(let i=0;i<18;i++){const x=rnd()*256,y=rnd()*512;g.fillStyle="rgba(24,16,10,.34)";g.beginPath();g.ellipse(x,y,2+rnd()*4,5+rnd()*10,rnd()*.5,0,Math.PI*2);g.fill();}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const barkTexture=makeBarkTexture();
@@ -201,14 +203,29 @@ for (let i = 0; i < 82; i++) {
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat);
   trunk.position.y = 2.3; trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
-  // Buttress roots flare into the forest floor instead of ending as a simple cylinder.
-  for (let rootIndex = 0; rootIndex < 5; rootIndex++) {
-    const angle = rootIndex * Math.PI * 2 / 5 + rand() * 0.35;
-    const root = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.23, 1.55, 12, 3), trunkMat);
-    root.position.set(Math.cos(angle) * 0.48, 0.48, Math.sin(angle) * 0.48);
-    root.rotation.z = Math.cos(angle) * 0.48;
-    root.rotation.x = -Math.sin(angle) * 0.48;
-    root.castShadow = true; root.receiveShadow = true; tree.add(root);
+  // Sculpted buttress roots: curved flares with tapered tips, merging into the trunk base.
+  for (let rootIndex = 0; rootIndex < 7; rootIndex++) {
+    const angle = rootIndex * Math.PI * 2 / 7 + rand() * 0.22;
+    const dx = Math.cos(angle), dz = Math.sin(angle), reach = 0.95 + rand() * 0.42;
+    const curve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(dx*.16,.95,dz*.16),
+      new THREE.Vector3(dx*.34,.66,dz*.34),
+      new THREE.Vector3(dx*.68,.24,dz*.68),
+      new THREE.Vector3(dx*reach,.055,dz*reach)
+    ]);
+    const root = new THREE.Mesh(new THREE.TubeGeometry(curve,18,0.13,8,false),trunkMat);
+    root.scale.set(1.05,1,1.05);root.castShadow=true;root.receiveShadow=true;tree.add(root);
+    const rootRidge = new THREE.Mesh(new THREE.CylinderGeometry(.025,.09,.8,8),trunkMat);
+    rootRidge.position.set(dx*.52,.36,dz*.52);rootRidge.rotation.z=dx*.72;rootRidge.rotation.x=-dz*.72;
+    rootRidge.castShadow=true;tree.add(rootRidge);
+  }
+  // Small moss pads cling to the shaded lower bark.
+  const mossMat = new THREE.MeshStandardMaterial({color:0x405c32,roughness:1});
+  for(let mossIndex=0;mossIndex<3;mossIndex++){
+    const ma=mossIndex*Math.PI*2/3+rand()*.4;
+    const moss=new THREE.Mesh(new THREE.SphereGeometry(.22,10,7),mossMat);
+    moss.scale.set(.72,.42,.18);moss.position.set(Math.cos(ma)*.235,.72+rand()*.45,Math.sin(ma)*.235);
+    moss.rotation.y=ma;moss.receiveShadow=true;tree.add(moss);
   }
   // Tapered limbs create a branching silhouette beneath the canopy.
   for (let branchIndex = 0; branchIndex < 7; branchIndex++) {
@@ -688,6 +705,16 @@ renderer.domElement.addEventListener("pointercancel",()=>lookPointer=null);
 
 document.querySelector("#jumpButton")?.addEventListener("click", () => state.jump = 1);
 document.querySelector("#diveButton")?.addEventListener("click", e => { e.currentTarget.textContent = e.currentTarget.textContent === "DIVE" ? "SURFACE" : "DIVE"; if(hint) hint.textContent = "WATER EXPLORATION"; });
+// Volumetric-feeling rain streaks and drifting pollen, driven by the live weather state.
+const rainCount=1100,rainPositions=new Float32Array(rainCount*3),rainSpeeds=new Float32Array(rainCount);
+for(let i=0;i<rainCount;i++){rainPositions[i*3]=(rand()-.5)*115;rainPositions[i*3+1]=rand()*34;rainPositions[i*3+2]=(rand()-.5)*115;rainSpeeds[i]=12+rand()*13;}
+const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute("position",new THREE.BufferAttribute(rainPositions,3));
+const rainMaterial=new THREE.PointsMaterial({color:0xb9d8df,size:.075,transparent:true,opacity:.58,depthWrite:false});
+const rainField=new THREE.Points(rainGeometry,rainMaterial);rainField.visible=false;scene.add(rainField);
+const pollenCount=180,pollenPositions=new Float32Array(pollenCount*3),pollenPhase=[];
+for(let i=0;i<pollenCount;i++){pollenPositions[i*3]=(rand()-.5)*90;pollenPositions[i*3+1]=1+rand()*13;pollenPositions[i*3+2]=(rand()-.5)*90;pollenPhase.push(rand()*6.28);}
+const pollenGeo=new THREE.BufferGeometry();pollenGeo.setAttribute("position",new THREE.BufferAttribute(pollenPositions,3));
+const pollen=new THREE.Points(pollenGeo,new THREE.PointsMaterial({color:0xe0d9a1,size:.055,transparent:true,opacity:.32,depthWrite:false}));scene.add(pollen);
 document.querySelector("#weatherButton")?.addEventListener("click", e => {
   state.weather = (state.weather + 1) % 3;
   const labels = ["SKY: CLEAR","SKY: RAIN","SKY: STORM"];
@@ -704,6 +731,9 @@ document.querySelector("#weatherButton")?.addEventListener("click", e => {
   hemi.intensity = fillLevels[state.weather];
   sun.color.set([0xffe6c2,0xb9cbd0,0x8799aa][state.weather]);
   sunRays.forEach(ray => { ray.visible = state.weather === 0; });
+  rainField.visible = state.weather > 0;
+  rainMaterial.opacity = state.weather === 2 ? .78 : .42;
+  waterMaterial.roughness = state.weather === 2 ? .11 : state.weather === 1 ? .16 : .2;
 });
 document.querySelector("#soundButton")?.addEventListener("click", e => { state.sound = !state.sound; e.currentTarget.textContent = state.sound ? "SOUND: ON" : "SOUND: OFF"; });
 document.querySelector("#actionButton")?.addEventListener("click", () => { if(hint) hint.textContent = "KEEP EXPLORING THE FOREST"; });
@@ -784,6 +814,23 @@ function animate(){
   // Living campsite VFX: flame flicker, rising embers, smoke and drifting mist.
   const t=clock.elapsedTime;
   foliageWindUniforms.uFoliageTime.value = t;
+  // Live atmospheric motion: rain falls through the scene, pollen drifts in warm air.
+  const rp=rainGeometry.attributes.position;
+  if(rainField.visible){
+    for(let i=0;i<rainCount;i++){
+      let y=rp.getY(i)-rainSpeeds[i]*dt;
+      if(y<0)y=25+rand()*12;
+      rp.setY(i,y);rp.setX(i,rp.getX(i)+dt*1.8);
+    }
+    rp.needsUpdate=true;
+  }
+  const pp=pollenGeo.attributes.position;
+  for(let i=0;i<pollenCount;i++){
+    pp.setX(i,pp.getX(i)+Math.sin(t*.6+pollenPhase[i])*dt*.18);
+    pp.setY(i,1.5+((pp.getY(i)+dt*(.08+Math.sin(pollenPhase[i])*.025))%14));
+    pp.setZ(i,pp.getZ(i)+Math.cos(t*.4+pollenPhase[i])*dt*.12);
+  }
+  pp.needsUpdate=true;
   flames.forEach((flame,i)=>{flame.scale.y=.78+Math.sin(t*8+i*1.7)*.24;flame.rotation.z=Math.sin(t*4+i)*.18;});
   fireLight.intensity=2.35+Math.sin(t*13)*.48+Math.sin(t*21)*.22;
   const ep=emberGeo.attributes.position;
