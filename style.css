@@ -307,3 +307,9 @@ html,body{
 #cameraButton{width:68px!important;border-radius:28px!important;font-size:7px!important;letter-spacing:.35px!important}
 #cameraButton[aria-pressed="true"]{background:#a4c879d9;border-color:#e3f1bd;color:#142015}
 @media(max-width:700px){#cameraButton{width:58px!important}}
+
+/* Weapon selection and arcade attack controls */
+#weaponButton{width:86px!important;font-size:7px!important;letter-spacing:.3px!important}
+#attackButton{width:62px!important;background:linear-gradient(145deg,#8d3c2cdd,#4a211ddd)!important;border-color:#e8a18a!important;color:#fff!important;font-weight:800!important;box-shadow:0 0 13px #9c392c55}
+#attackButton:active,#weaponButton:active{transform:scale(.94)}
+@media(max-width:700px){#weaponButton{width:76px!important}#attackButton{width:58px!important}}
