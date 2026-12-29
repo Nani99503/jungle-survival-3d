@@ -388,14 +388,14 @@ function setCameraMode(firstPerson){
 }
 cameraButton?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();setCameraMode(!state.firstPerson);});
 addEventListener("keydown",e=>{if(e.key.toLowerCase()==="v")setCameraMode(!state.firstPerson);});
-let lookPointer=null,lookLastX=0;
+let lookPointer=null,lookLastX=0,lookLastY=0;
 renderer.domElement.style.touchAction="none";
 renderer.domElement.addEventListener("pointerdown",e=>{
-  if(e.pointerType==="touch" || e.pointerType==="pen"){lookPointer=e.pointerId;lookLastX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId);}
+  if(e.pointerType==="touch" || e.pointerType==="pen"){lookPointer=e.pointerId;lookLastX=e.clientX;lookLastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);}
   else if(e.pointerType==="mouse"){dragging=true;lastX=e.clientX;}
 });
 renderer.domElement.addEventListener("pointermove",e=>{
-  if(lookPointer===e.pointerId){state.yaw-=(e.clientX-lookLastX)*0.006;lookPitch=THREE.MathUtils.clamp(lookPitch-(e.clientY-(e.targetY||e.clientY))*0.004,-0.48,0.48);lookLastX=e.clientX;}
+  if(lookPointer===e.pointerId){state.yaw-=(e.clientX-lookLastX)*0.006;lookPitch=THREE.MathUtils.clamp(lookPitch-(e.clientY-lookLastY)*0.004,-0.48,0.48);lookLastX=e.clientX;lookLastY=e.clientY;}
 });
 renderer.domElement.addEventListener("pointerup",e=>{if(lookPointer===e.pointerId)lookPointer=null;});
 renderer.domElement.addEventListener("pointercancel",()=>lookPointer=null);
