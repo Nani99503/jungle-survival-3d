@@ -142,6 +142,13 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.98;
 mount.appendChild(renderer.domElement);
 
+// Dedicated warm architectural key light aimed at the city district.
+const cityKeyLight=new THREE.DirectionalLight(0xffd8ad,0.92);
+cityKeyLight.position.set(54,58,-34);
+cityKeyLight.target.position.set(82,3,2);
+cityKeyLight.castShadow=false;
+scene.add(cityKeyLight,cityKeyLight.target);
+
 // Layered outdoor lighting: cool canopy fill, warm sun and a restrained ambient lift.
 const hemi = new THREE.HemisphereLight(0xd9eafa, 0x26351f, 1.28);
 scene.add(hemi);
@@ -793,7 +800,7 @@ function makeCityPBRMaterial(baseHex,kind="concrete",repeatX=2,repeatY=2){
   albedo.wrapS=albedo.wrapT=THREE.RepeatWrapping;albedo.repeat.set(repeatX,repeatY);albedo.anisotropy=8;
   const height=makeHeightTexture(albedo,kind==="asphalt"?.8:1.15);
   const maps=makePBRCompanions(height,albedo,kind==="asphalt"?3.4:2.5);
-  return new THREE.MeshStandardMaterial({color:0xffffff,map:albedo,normalMap:maps.normalMap,normalScale:new THREE.Vector2(kind==="asphalt"?.32:.58,kind==="asphalt"?.32:.58),roughnessMap:maps.roughnessMap,aoMap:maps.aoMap,aoMapIntensity:.62,bumpMap:height,bumpScale:kind==="asphalt"?.018:.035,roughness:kind==="asphalt"?.96:.88,metalness:0,envMapIntensity:.42});
+  return new THREE.MeshStandardMaterial({color:0xffffff,map:albedo,normalMap:maps.normalMap,normalScale:new THREE.Vector2(kind==="asphalt"?.38:.78,kind==="asphalt"?.38:.78),roughnessMap:maps.roughnessMap,aoMap:maps.aoMap,aoMapIntensity:.62,bumpMap:height,bumpScale:kind==="asphalt"?.022:.052,roughness:kind==="asphalt"?.96:.88,metalness:0,envMapIntensity:.42});
 }
 const cityAsphaltPBR=makeCityPBRMaterial(0x343a39,"asphalt",5,1.4);
 const cityConcretePBR=makeCityPBRMaterial(0x858477,"concrete",3,3);
@@ -1530,6 +1537,7 @@ document.querySelector("#weatherButton")?.addEventListener("click", e => {
   scene.fog.near = fogRanges[0];
   scene.fog.far = fogRanges[1];
   sun.intensity = sunLevels[state.weather];
+  cityKeyLight.intensity = [0.92,0.62,0.34][state.weather];
   hemi.intensity = fillLevels[state.weather];
   sun.color.set([0xffe6c2,0xb9cbd0,0x8799aa][state.weather]);
   sunRays.forEach(ray => { ray.visible = state.weather === 0; });
