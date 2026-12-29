@@ -141,7 +141,29 @@ const playerLegs = [];
 for (const x of [-0.2, 0.2]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.65, 8), legMat); leg.position.set(x, 0.35, 0); player.add(leg); playerLegs.push(leg); }
 scene.add(player);
 
-const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false };
+// First-person hands and a simple equipped field axe, parented to the camera.
+const viewModel = new THREE.Group();
+const viewArmMat = new THREE.MeshStandardMaterial({color:0x8f5e43,roughness:0.88});
+const sleeveMat = new THREE.MeshStandardMaterial({color:0x4b5540,roughness:0.95});
+const toolWood = new THREE.MeshStandardMaterial({color:0x68452c,roughness:0.9});
+const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,roughness:0.32});
+function makeViewArm(x,rotation){
+  const arm=new THREE.Group();
+  const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.26,3,7),sleeveMat);
+  sleeve.position.set(x,0,0); arm.add(sleeve);
+  const hand=new THREE.Mesh(new THREE.SphereGeometry(0.085,12,10),viewArmMat);
+  hand.position.set(x*1.08,-0.12,-0.12); arm.add(hand);
+  arm.rotation.z=rotation; viewModel.add(arm); return arm;
+}
+const leftViewArm=makeViewArm(-0.34,-0.28);
+const rightViewArm=makeViewArm(0.34,0.42);
+const axeHandle=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.045,0.68,8),toolWood);
+axeHandle.position.set(0.48,-0.34,-0.78); axeHandle.rotation.z=-0.72; viewModel.add(axeHandle);
+const axeHead=new THREE.Mesh(new THREE.BoxGeometry(0.27,0.19,0.075),toolSteel);
+axeHead.position.set(0.68,-0.08,-0.82); axeHead.rotation.z=-0.25; viewModel.add(axeHead);
+viewModel.visible=false; camera.add(viewModel);
+
+const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false, firstPerson: false };
 const keys = {};
 let joyX = 0, joyY = 0, dragging = false, lastX = 0;
 const joystick = document.querySelector("#joystick");
@@ -163,6 +185,16 @@ renderer.domElement.addEventListener("pointerdown", e => { if(e.pointerType === 
 addEventListener("pointerup", () => dragging = false);
 addEventListener("pointermove", e => { if(dragging){ state.yaw -= (e.clientX - lastX) * 0.006; lastX = e.clientX; } });
 document.querySelector("#runButton")?.addEventListener("click", e => { state.running = !state.running; e.currentTarget.textContent = state.running ? "RUN: ON" : "RUN"; });
+const cameraButton=document.querySelector("#cameraButton");
+function setCameraMode(firstPerson){
+  state.firstPerson=firstPerson;
+  player.visible=!firstPerson;
+  viewModel.visible=firstPerson;
+  if(cameraButton){cameraButton.textContent=firstPerson?"VIEW: 1P":"VIEW: 3P";cameraButton.setAttribute("aria-pressed",String(firstPerson));}
+  if(hint) hint.textContent=firstPerson?"FIRST PERSON · DRAG TO LOOK · USE THE PAD":"THIRD PERSON · DRAG TO LOOK · USE THE PAD";
+}
+cameraButton?.addEventListener("click",()=>setCameraMode(!state.firstPerson));
+
 document.querySelector("#jumpButton")?.addEventListener("click", () => state.jump = 1);
 document.querySelector("#diveButton")?.addEventListener("click", e => { e.currentTarget.textContent = e.currentTarget.textContent === "DIVE" ? "SURFACE" : "DIVE"; if(hint) hint.textContent = "WATER EXPLORATION"; });
 document.querySelector("#weatherButton")?.addEventListener("click", e => { state.weather = (state.weather + 1) % 3; const labels = ["SKY: CLEAR","SKY: RAIN","SKY: STORM"]; e.currentTarget.textContent = labels[state.weather]; scene.fog.color.set([0x9db8a0,0x667e80,0x3e4b52][state.weather]); scene.background = scene.fog.color; });
@@ -192,9 +224,20 @@ function animate(){
   player.position.set(state.x, heightAt(state.x,state.z) + (state.moving?Math.abs(Math.sin(clock.elapsedTime*10))*0.08:0) + Math.sin((1-state.jump)*Math.PI)*Math.max(0,state.jump)*0.5, state.z);
   playerLegs[0].rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.65:0;playerLegs[1].rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.65:0;
   player.rotation.y = state.yaw + Math.atan2(side, Math.max(0.01,forward));
-  const target = new THREE.Vector3(state.x - Math.sin(state.yaw)*8, heightAt(state.x,state.z)+5.3, state.z - Math.cos(state.yaw)*8);
-  camera.position.lerp(target, 1 - Math.exp(-4*dt));
-  camera.lookAt(state.x, heightAt(state.x,state.z)+1.1, state.z);
+  if(state.firstPerson){
+    const eye=new THREE.Vector3(state.x,heightAt(state.x,state.z)+1.62,state.z);
+    camera.position.lerp(eye,1-Math.exp(-12*dt));
+    camera.rotation.order="YXZ";
+    camera.rotation.set(0,state.yaw,0);
+    viewModel.position.set(0,0,0);
+    viewModel.rotation.set(Math.sin(clock.elapsedTime*2)*0.008,0,0);
+    leftViewArm.rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.045:0;
+    rightViewArm.rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.045:0;
+  }else{
+    const target = new THREE.Vector3(state.x - Math.sin(state.yaw)*8, heightAt(state.x,state.z)+5.3, state.z - Math.cos(state.yaw)*8);
+    camera.position.lerp(target, 1 - Math.exp(-4*dt));
+    camera.lookAt(state.x, heightAt(state.x,state.z)+1.1, state.z);
+  }
   water.position.y = 0.18 + Math.sin(clock.elapsedTime*1.5)*0.035;
   const waterPos=waterGeometry.attributes.position;
   for(let i=0;i<waterPos.count;i++){const x=waterPos.getX(i),z=waterPos.getY(i);waterPos.setZ(i,Math.sin(x*0.75+clock.elapsedTime*1.8)*0.09+Math.cos(z*1.1+clock.elapsedTime*1.25)*0.055);}
