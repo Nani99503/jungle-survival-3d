@@ -2687,22 +2687,36 @@ function animate(now = 0) {
     const burst = Math.max(0, Math.sin(climbCycle * 0.72));
     item.monkey.position.y = item.baseY + burst * 0.48 + Math.sin(climbCycle * 2.1) * 0.055;
     item.monkey.rotation.z = Math.sin(climbCycle * 1.8) * 0.10;
-    item.monkey.rotation.y += Math.sin(climbCycle * 0.35) * 0.0008;
+    item.monkey.rotation.y = item.phase * 0.35 + Math.sin(climbCycle * 0.35) * 0.08;
     item.arms[0].rotation.z = Math.sin(elapsed * 3.4 + item.phase) * 0.42 - 0.28;
     item.arms[1].rotation.z = -Math.sin(elapsed * 3.4 + item.phase + 1.1) * 0.42 + 0.28;
   }
-  // Deer wander slowly through nearby clearings, pausing to look around and graze.
+  // Deer graze and look around, but smoothly flee when the player approaches.
   for(const item of forestDeer){
     const travel=elapsed*item.pace+item.phase;
-    const x=player.x+Math.cos(travel)*item.radius;
-    const z=player.z+Math.sin(travel*0.78)*item.radius;
+    const homeX=player.x+Math.cos(travel)*item.radius;
+    const homeZ=player.z+Math.sin(travel*0.78)*item.radius;
+    if(item.x===undefined){item.x=homeX;item.z=homeZ;}
+    const awayX=item.x-player.x, awayZ=item.z-player.z;
+    const playerDistance=Math.hypot(awayX,awayZ);
+    item.alert=THREE.MathUtils.damp(item.alert||0,playerDistance<10?1:0,2.2,dt);
+    let targetX=homeX,targetZ=homeZ;
+    if(playerDistance<12){
+      const inv=1/Math.max(0.001,playerDistance);
+      targetX=item.x+awayX*inv*5.5;
+      targetZ=item.z+awayZ*inv*5.5;
+    }
+    item.x=THREE.MathUtils.damp(item.x,targetX,item.alert>0.2?2.8:0.65,dt);
+    item.z=THREE.MathUtils.damp(item.z,targetZ,item.alert>0.2?2.8:0.65,dt);
+    const x=item.x,z=item.z;
     item.deer.position.set(x,terrainHeight(x,z),z);
-    item.deer.rotation.y=-Math.atan2(Math.cos(travel*0.78)*item.radius*0.78,-Math.sin(travel)*item.radius);
-    const gait=Math.sin(elapsed*3.2+item.phase);
-    const moving=Math.abs(Math.sin(travel*0.32+item.phase))>0.28;
-    item.legs.forEach((leg,index)=>{leg.rotation.x=moving?gait*(index%2===0?0.28:-0.28):0.025*Math.sin(elapsed+index);});
+    const moveX=targetX-x,moveZ=targetZ-z;
+    item.deer.rotation.y=playerDistance<12?-Math.atan2(awayX,awayZ):-Math.atan2(Math.cos(travel*0.78)*item.radius*0.78,-Math.sin(travel)*item.radius);
+    const gait=Math.sin(elapsed*(item.alert>0.2?8.0:3.2)+item.phase);
+    const moving=item.alert>0.2||Math.abs(Math.sin(travel*0.32+item.phase))>0.28;
+    item.legs.forEach((leg,index)=>{leg.rotation.x=moving?gait*(index%2===0?0.38:-0.38):0.025*Math.sin(elapsed+index);});
     const graze=0.5+0.5*Math.sin(elapsed*0.34+item.phase);
-    item.headPivot.rotation.x=graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase);
+    item.headPivot.rotation.x=item.alert>0.2?-0.16:(graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase));
     item.tail.rotation.x=Math.PI/2+Math.sin(elapsed*2.1+item.phase)*0.16;
   }
   // Dragonflies hover and circle above the pool with rapidly fluttering wings.
