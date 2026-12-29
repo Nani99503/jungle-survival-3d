@@ -451,17 +451,51 @@ for (let i = 0; i < 82; i++) {
 }
 // Separate weathered stone material: mineral mottling, granular roughness and chipped edges.
 function makeRockTexture(){
-  const c=document.createElement("canvas");c.width=c.height=512;const g=c.getContext("2d");
-  const grad=g.createLinearGradient(0,0,512,512);grad.addColorStop(0,"#77786c");grad.addColorStop(.5,"#55594f");grad.addColorStop(1,"#898579");g.fillStyle=grad;g.fillRect(0,0,512,512);
+  const c=document.createElement("canvas");c.width=c.height=1024;const g=c.getContext("2d");
+  // Cool grey mineral base with subtle warm sediment layers.
+  const grad=g.createLinearGradient(0,0,1024,1024);
+  grad.addColorStop(0,"#777b78");grad.addColorStop(.28,"#555b59");grad.addColorStop(.58,"#77756b");grad.addColorStop(1,"#414b4a");
+  g.fillStyle=grad;g.fillRect(0,0,1024,1024);
   let q=98231;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
-  for(let i=0;i<12500;i++){const x=rnd()*512,y=rnd()*512,r=.4+rnd()*3.2,v=Math.floor(65+rnd()*125);g.fillStyle=i%2?"rgba("+v+","+(v+2)+","+(v-5)+","+(.08+rnd()*.28)+")":"rgba(25,29,26,"+(.06+rnd()*.2)+")";g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();}
-  for(let i=0;i<180;i++){const x=rnd()*512,y=rnd()*512;g.strokeStyle="rgba(24,27,24,"+(.18+rnd()*.28)+")";g.lineWidth=.5+rnd()*1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-.5)*18,y+(rnd()-.5)*24);g.stroke();}
+  // Broad mineral clouds and weathered discoloration.
+  for(let i=0;i<1900;i++){
+    const x=rnd()*1024,y=rnd()*1024,rx=8+rnd()*42,ry=5+rnd()*27;
+    const tone=Math.floor(75+rnd()*105);
+    g.fillStyle=i%3===0?`rgba(35,43,42,${.025+rnd()*.075})`:`rgba(${tone},${tone},${tone-5},${.025+rnd()*.085})`;
+    g.beginPath();g.ellipse(x,y,rx,ry,rnd()*Math.PI,0,Math.PI*2);g.fill();
+  }
+  // Fine crystalline grains, quartz flecks and dark inclusions.
+  for(let i=0;i<26000;i++){
+    const x=rnd()*1024,y=rnd()*1024,r=.25+rnd()*1.7,v=Math.floor(75+rnd()*145);
+    g.fillStyle=i%4===0?`rgba(27,32,31,${.10+rnd()*.28})`:i%5===0?`rgba(205,204,188,${.12+rnd()*.32})`:`rgba(${v},${v+2},${v-4},${.07+rnd()*.22})`;
+    g.beginPath();g.ellipse(x,y,r*1.4,r,rnd()*Math.PI,0,Math.PI*2);g.fill();
+  }
+  // Layered mineral veins, fractured seams and branching hairline cracks.
+  for(let i=0;i<145;i++){
+    const x=rnd()*1024,y=rnd()*1024,dx=(rnd()-.5)*150,dy=45+rnd()*210;
+    g.strokeStyle=i%3===0?"rgba(194,190,168,.28)":"rgba(25,31,30,.34)";
+    g.lineWidth=.6+rnd()*2.8;g.beginPath();g.moveTo(x,y);
+    g.bezierCurveTo(x+dx*.3,y+dy*.25,x-dx*.2,y+dy*.72,x+dx,y+dy);g.stroke();
+    if(i%4===0){g.strokeStyle="rgba(26,31,29,.25)";g.lineWidth=.65;g.beginPath();g.moveTo(x+dx*.3,y+dy*.35);g.lineTo(x+dx*.3+12+rnd()*24,y+dy*.35+18+rnd()*32);g.stroke();}
+  }
+  // Soft moss/lichen staining concentrated in broken, irregular patches.
+  for(let i=0;i<115;i++){
+    const x=rnd()*1024,y=rnd()*1024,rx=5+rnd()*23,ry=4+rnd()*16;
+    g.fillStyle=i%2?"rgba(91,111,70,.16)":"rgba(157,143,103,.12)";
+    g.beginPath();g.ellipse(x,y,rx,ry,rnd()*Math.PI,0,Math.PI*2);g.fill();
+  }
+  // Micro-pitting and chipped mineral edges.
+  for(let i=0;i<950;i++){
+    const x=rnd()*1024,y=rnd()*1024,r=1+rnd()*4;
+    g.fillStyle="rgba(18,23,22,"+(.10+rnd()*.22)+")";g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();
+    g.strokeStyle="rgba(205,202,185,.20)";g.lineWidth=.55;g.beginPath();g.arc(x-r*.25,y-r*.2,r*.7,.2,2.5);g.stroke();
+  }
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 const rockTexture=makeRockTexture();
-const rockHeight=makeHeightTexture(rockTexture,1.05);
-const rockPBR=makePBRCompanions(rockHeight,rockTexture,3.0);
-const rockMat = new THREE.MeshStandardMaterial({color:0xffffff,map:rockTexture,roughness:0.94,roughnessMap:rockPBR.roughnessMap,normalMap:rockPBR.normalMap,normalScale:new THREE.Vector2(.72,.72),aoMap:rockPBR.aoMap,aoMapIntensity:.78,metalness:0.01,bumpMap:rockHeight,bumpScale:.045});
+const rockHeight=makeHeightTexture(rockTexture,1.55);
+const rockPBR=makePBRCompanions(rockHeight,rockTexture,4.1);
+const rockMat = new THREE.MeshStandardMaterial({color:0xffffff,map:rockTexture,roughness:0.94,roughnessMap:rockPBR.roughnessMap,normalMap:rockPBR.normalMap,normalScale:new THREE.Vector2(.92,.92),aoMap:rockPBR.aoMap,aoMapIntensity:.92,metalness:0.015,bumpMap:rockHeight,bumpScale:.065});
 for (let i = 0; i < 145; i++) {
   const a=rand()*Math.PI*2,r=7+rand()*94,base=.28+rand()*1.05;
   const geo=new THREE.DodecahedronGeometry(base,2);
