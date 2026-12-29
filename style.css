@@ -285,3 +285,11 @@ html,body{
   .status{padding:5px 8px}
   .hint{bottom:8px}
 }
+
+
+/* Subtle underwater/wading lens when the explorer enters the pool. */
+.water-vision{position:absolute;inset:0;z-index:2;pointer-events:none;opacity:0;overflow:hidden;background:linear-gradient(180deg,rgba(35,155,177,.06),rgba(20,111,143,.19) 58%,rgba(8,65,91,.28));box-shadow:inset 0 0 70px rgba(34,174,194,.18);transition:opacity .35s ease;mix-blend-mode:screen}
+.water-vision span,.water-vision i,.water-vision b{position:absolute;bottom:-18%;width:9px;height:9px;border:1px solid rgba(190,244,246,.55);border-radius:50%;box-shadow:0 0 9px rgba(133,224,235,.35);animation:waterBubble 3.8s linear infinite}
+.water-vision span{left:24%;animation-delay:-.8s}.water-vision i{left:53%;width:6px;height:6px;animation-delay:-2.1s}.water-vision b{left:78%;width:12px;height:12px;animation-delay:-3s}
+@keyframes waterBubble{0%{transform:translateY(0) scale(.65);opacity:0}18%{opacity:.55}85%{opacity:.35}100%{transform:translateY(-115vh) scale(1.15);opacity:0}}
+@media(prefers-reduced-motion:reduce){.water-vision span,.water-vision i,.water-vision b{animation:none}}
