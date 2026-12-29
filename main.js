@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
@@ -43,6 +44,14 @@ sun.target.position.set(0,0,0);
 scene.add(sun,sun.target);
 renderer.toneMappingExposure = 0.92;
 
+// Cinematic CGI/PBR image-based lighting: gives physically based materials
+// soft environmental reflections and richer highlights without external assets.
+const pmremGenerator = new THREE.PMREMGenerator(renderer);
+const studioEnvironment = new RoomEnvironment();
+scene.environment = pmremGenerator.fromScene(studioEnvironment, 0.04).texture;
+studioEnvironment.dispose();
+pmremGenerator.dispose();
+
 function heightAt(x,z){
   return Math.sin(x*0.055)*1.2 + Math.cos(z*0.07)*0.9
     + Math.sin((x+z)*0.025)*1.7
@@ -74,11 +83,11 @@ function makeSoilTexture(){
 }
 const soilTexture=makeSoilTexture();
 const soilHeight=makeHeightTexture(soilTexture,0.72);
-const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, bumpMap:soilHeight, bumpScale:0.075, vertexColors:true, roughness:0.98 }));
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, bumpMap:soilHeight, bumpScale:0.09, vertexColors:true, roughness:0.94, envMapIntensity:0.32 }));
 ground.receiveShadow = true; scene.add(ground);
 
 const waterGeometry = new THREE.PlaneGeometry(22, 13, 72, 48);
-const waterMaterial = new THREE.MeshPhysicalMaterial({color:0x477d79,roughness:0.16,metalness:0.08,clearcoat:0.85,clearcoatRoughness:0.12,transparent:true,opacity:0.91});
+const waterMaterial = new THREE.MeshPhysicalMaterial({color:0x477d79,roughness:0.2,metalness:0.04,ior:1.333,reflectivity:0.72,clearcoat:0.9,clearcoatRoughness:0.1,envMapIntensity:1.15,transparent:true,opacity:0.94});
 const water = new THREE.Mesh(waterGeometry,waterMaterial);
 water.rotation.x=-Math.PI/2;water.position.set(10,0.15,-35);water.receiveShadow=true;scene.add(water);
 // Soft shoreline foam ribbons add a natural transition between water and muddy banks.
@@ -115,7 +124,7 @@ function makeHeightTexture(baseTexture, contrast = 1) {
   t.repeat.copy(baseTexture.repeat);t.anisotropy=8;return t;
 }
 const barkHeight=makeHeightTexture(barkTexture,1.35);
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, bumpMap:barkHeight, bumpScale:0.095, roughness:0.94 });
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, bumpMap:barkHeight, bumpScale:0.11, roughness:0.9, envMapIntensity:0.38 });
 // Shared GLSL foliage wind: vertex-level movement keeps thousands of leaves and grass blades alive.
 const foliageWindUniforms = { uFoliageTime: { value: 0 } };
 function addFoliageWind(material, strength = 0.12, frequency = 1.0) {
@@ -139,7 +148,7 @@ function addFoliageWind(material, strength = 0.12, frequency = 1.0) {
   material.customProgramCacheKey = () => "jungle-foliage-wind-v1-" + strength + "-" + frequency;
   return material;
 }
-const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.88, envMapIntensity:0.22 }));
 leafMats.forEach((material) => addFoliageWind(material, 0.16, 0.82));
 let seed = 92741;
 function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
