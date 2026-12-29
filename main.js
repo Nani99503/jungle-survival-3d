@@ -2747,6 +2747,79 @@ for(let i=0;i<groundSplashCount;i++){
   splashDummy.updateMatrix(); groundSplashes.setMatrixAt(i,splashDummy.matrix);
 }
 scene.add(groundSplashes);
+
+// Shallow reflective puddles and secondary ripple rings around the player.
+const puddleCount = 26;
+const puddleGeometry = new THREE.CircleGeometry(1, 20);
+const puddleMaterial = new THREE.MeshPhysicalMaterial({
+  color: 0x536d70, roughness: 0.16, metalness: 0.12,
+  transparent: true, opacity: 0.0, depthWrite: false,
+  clearcoat: 0.72, clearcoatRoughness: 0.12,
+  side: THREE.DoubleSide
+});
+const puddles = new THREE.InstancedMesh(puddleGeometry, puddleMaterial, puddleCount);
+puddles.frustumCulled = false;
+const puddleData = Array.from({length:puddleCount},(_,i)=>({
+  angle:i*2.399963, radius:3.4+(i%7)*0.82,
+  width:0.42+(i%4)*0.16, depth:0.28+(i%3)*0.12,
+  phase:i*0.71
+}));
+const puddleDummy = new THREE.Object3D();
+for(let i=0;i<puddleCount;i++){
+  puddleDummy.position.set(0,-100,0);
+  puddleDummy.scale.setScalar(0.001);
+  puddleDummy.updateMatrix();
+  puddles.setMatrixAt(i,puddleDummy.matrix);
+}
+scene.add(puddles);
+const puddleRippleCount = 18;
+const puddleRippleGeometry = new THREE.TorusGeometry(0.12,0.012,4,14);
+const puddleRippleMaterial = new THREE.MeshBasicMaterial({
+  color:0xb7d8dc,transparent:true,opacity:0,depthWrite:false
+});
+const puddleRipples = new THREE.InstancedMesh(puddleRippleGeometry,puddleRippleMaterial,puddleRippleCount);
+puddleRipples.frustumCulled = false;
+for(let i=0;i<puddleRippleCount;i++){
+  puddleDummy.position.set(0,-100,0);
+  puddleDummy.scale.setScalar(0.001);
+  puddleDummy.updateMatrix();
+  puddleRipples.setMatrixAt(i,puddleDummy.matrix);
+}
+scene.add(puddleRipples);
+function updatePuddles(elapsed, weatherMode) {
+  const wet = weatherMode === "STORM" ? 1 : weatherMode === "RAIN" ? 0.68 : 0;
+  puddles.visible = wet > 0.01;
+  puddleRipples.visible = wet > 0.01;
+  puddleMaterial.opacity = wet * 0.48;
+  puddleRippleMaterial.opacity = wet * 0.34;
+  for(let i=0;i<puddleCount;i++){
+    const item=puddleData[i];
+    const angle=item.angle+elapsed*0.018;
+    const x=player.x+Math.cos(angle)*item.radius;
+    const z=player.z+Math.sin(angle)*item.radius;
+    puddleDummy.position.set(x,terrainHeight(x,z)+0.035,z);
+    puddleDummy.rotation.set(-Math.PI/2,0,0);
+    const shimmer=1+Math.sin(elapsed*2.1+item.phase)*0.035;
+    puddleDummy.scale.set(item.width*shimmer,item.depth*shimmer,1);
+    puddleDummy.updateMatrix();
+    puddles.setMatrixAt(i,puddleDummy.matrix);
+  }
+  puddles.instanceMatrix.needsUpdate=true;
+  for(let i=0;i<puddleRippleCount;i++){
+    const item=puddleData[i];
+    const phase=(elapsed*0.72+item.phase)%1;
+    const angle=item.angle+elapsed*0.018;
+    const x=player.x+Math.cos(angle)*(item.radius*0.72);
+    const z=player.z+Math.sin(angle)*(item.radius*0.72);
+    puddleDummy.position.set(x,terrainHeight(x,z)+0.055,z);
+    puddleDummy.rotation.set(-Math.PI/2,0,0);
+    const scale=0.18+phase*0.65;
+    puddleDummy.scale.set(scale,scale,scale);
+    puddleDummy.updateMatrix();
+    puddleRipples.setMatrixAt(i,puddleDummy.matrix);
+  }
+  puddleRipples.instanceMatrix.needsUpdate=true;
+}
 function cycleWeather(){
   weatherModeIndex=(weatherModeIndex+1)%weatherModes.length;
   const mode=weatherModes[weatherModeIndex];
@@ -3219,6 +3292,7 @@ function animate(now = 0) {
     ring.material.opacity = 0.24 * (1 - pulse);
   }
   const weatherMode = weatherModes[weatherModeIndex];
+  updatePuddles(elapsed, weatherMode);
   updateForestWetness(weatherMode === "STORM" ? 1 : weatherMode === "RAIN" ? 0.68 : 0, dt, elapsed);
   windStrength = weatherMode==="STORM" ? 2.15 : weatherMode==="RAIN" ? 1.42 : 1.0;
   weatherRain.position.set(player.x, terrainHeight(player.x,player.z)+1.0, player.z);
