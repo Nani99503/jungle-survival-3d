@@ -4,6 +4,7 @@ import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { Reflector } from "three/addons/objects/Reflector.js";
+import { HybridCombatController } from "./js/combat/hybridCombat.js";
 
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
@@ -800,6 +801,7 @@ survivorLoader.load(
       }
     });
     survivorAssetRoot.add(model);
+    combat.bindRig(model);
     const clips = gltf.animations || [];
     const choose = (terms) => clips.find(c => terms.some(t => c.name.toLowerCase().includes(t)));
     const exactWalk = clips.find(c => c.name.toLowerCase() === "walk");
@@ -928,8 +930,8 @@ viewModel.visible=false;camera.add(viewModel);
 
 // Third-person equipment is attached directly to the survivor's right hand.
 const worldWeaponRoot=new THREE.Group();
-player.add(worldWeaponRoot);
-worldWeaponRoot.position.set(0,-.78,.12);
+playerArms[1].add(worldWeaponRoot);
+worldWeaponRoot.position.set(0,-.56,.12);
 worldWeaponRoot.rotation.set(-.25,0,-.12);
 const worldWeaponGroups={};
 function worldPart(parent,geometry,material,pos,rot){
@@ -952,20 +954,24 @@ worldPart(worldGun,new THREE.CylinderGeometry(.045,.045,.32,14),edgeMat,[0,.03,-
 worldPart(worldGun,new THREE.BoxGeometry(.12,.045,.18),glowMat,[0,.12,-.12]);
 for(const group of Object.values(worldWeaponGroups))group.visible=false;
 
-let selectedWeapon="axe",attackTimer=0,attackCooldown=0,attackPulse=null;
+let selectedWeapon="axe",attackCooldown=0,attackPulse=null;
+const combat = new HybridCombatController(THREE, {
+  playerArms, leftViewArm, rightViewArm, viewModel,
+  weaponGroups, worldWeaponGroups, worldWeaponRoot
+});
 function selectWeapon(name){
  selectedWeapon=name;
- for(const [key,group] of Object.entries(weaponGroups))group.visible=key===name;
- for(const [key,group] of Object.entries(worldWeaponGroups))group.visible=key===name;
+ combat.equip(name);
  worldWeaponRoot.visible=true;
  const label=document.querySelector("#weaponButton");
  if(label)label.textContent="WEAPON: "+name.toUpperCase();
- if(hint)hint.textContent=name.toUpperCase()+" EQUIPPED";
+ if(hint)hint.textContent="EQUIPPING "+name.toUpperCase()+"...";
 }
 selectWeapon("axe");
 function attack(){
  if(attackCooldown>0)return;
- attackTimer=.42;attackCooldown=.62;
+ if(!combat.attack())return;
+ attackCooldown=selectedWeapon==="gun"?.34:.62;
  if(selectedWeapon==="gun"){
    const origin=new THREE.Vector3();camera.getWorldPosition(origin);
    const direction=new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion);
@@ -1129,16 +1135,9 @@ for(let i=0;i<12;i++){const b=new THREE.Group();for(const side of [-1,1]){const 
 function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  combat.clearRigPose();
   if (survivorMixer) survivorMixer.update(dt);
   attackCooldown=Math.max(0,attackCooldown-dt);
-  if(attackTimer>0){
-    attackTimer=Math.max(0,attackTimer-dt);
-    const swing= Math.sin((1-attackTimer/.42)*Math.PI);
-    const active=weaponGroups[selectedWeapon];
-    if(active){active.rotation.x=(selectedWeapon==="gun"?-.08:-.95)*swing;active.rotation.y=(selectedWeapon==="gun"?0:.22)*swing;}
-  }else{
-    for(const group of Object.values(weaponGroups)){group.rotation.set(0,0,0);}
-  }
   if(attackPulse){
     attackPulse.life-=dt;attackPulse.mesh.position.addScaledVector(attackPulse.direction,34*dt);
     attackPulse.mesh.scale.setScalar(1+Math.max(0,.48-attackPulse.life)*1.6);
@@ -1169,16 +1168,12 @@ function animate(){
   playerLegs[1].position.y=.35+oppositeLift*.055*gaitAmount;
   playerArms[0].rotation.x=-stride*.48*gaitAmount;
   playerArms[1].rotation.x=stride*.48*gaitAmount;
-  const attackPhase=attackTimer>0?1-attackTimer/.42:0;
-  const attackEnvelope=attackTimer>0?Math.sin(attackPhase*Math.PI):0;
-  playerArms[1].rotation.x=(state.moving?stride*.48*gaitAmount:0)+(attackTimer>0?-1.05*attackEnvelope:0);
-  playerArms[1].rotation.z=(state.moving?.035:0)+(attackTimer>0?-.42*attackEnvelope:0);
-  body.rotation.x=attackTimer>0?-.10*attackEnvelope:0;
-  worldWeaponRoot.rotation.x=attackTimer>0?-.25*attackEnvelope: -.25;
+  body.rotation.x=0;
   viewModel.visible=state.firstPerson;
   worldWeaponRoot.visible=!state.firstPerson && worldWeaponGroups[selectedWeapon].visible;
   playerArms[0].rotation.z=state.moving?-.035:0;
   playerArms[1].rotation.z=state.moving?.035:0;
+  combat.update(dt, { firstPerson:state.firstPerson, moving:state.moving, running:state.running, gaitPhase, hint });
   chest.rotation.x=state.moving?.025+Math.sin(gaitPhase*2)*.018:0;
   backpack.rotation.x=state.moving?Math.sin(gaitPhase*2)*.025:0;
   faceGroup.rotation.y=state.moving?Math.sin(gaitPhase*.5)*.025:0;
@@ -1199,8 +1194,7 @@ function animate(){
     camera.lookAt(eye.x+Math.sin(state.yaw),eye.y+Math.sin(lookPitch),eye.z+Math.cos(state.yaw));
     viewModel.position.set(0,-0.05,-0.55);
     viewModel.rotation.set(Math.sin(clock.elapsedTime*2)*0.008,0,0);
-    leftViewArm.rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.045:0;
-    rightViewArm.rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.045:0;
+    // HybridCombatController drives first-person arm sway and action poses.
   }else{
     const target = new THREE.Vector3(state.x - Math.sin(state.yaw)*8, heightAt(state.x,state.z)+5.3, state.z - Math.cos(state.yaw)*8);
     camera.position.lerp(target, 1 - Math.exp(-4*dt));
