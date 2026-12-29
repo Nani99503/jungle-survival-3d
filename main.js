@@ -41,7 +41,8 @@ groundGeo.computeVertexNormals();
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x55734a, roughness: 1 }));
 ground.receiveShadow = true; scene.add(ground);
 
-const water = new THREE.Mesh(new THREE.PlaneGeometry(22, 13), new THREE.MeshStandardMaterial({ color: 0x3c9caa, roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.88 }));
+const waterGeometry = new THREE.PlaneGeometry(22, 13, 32, 20);
+const water = new THREE.Mesh(waterGeometry, new THREE.MeshStandardMaterial({ color: 0x3c9caa, roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.88 }));
 water.rotation.x = -Math.PI / 2; water.position.set(10, 0.15, -35); scene.add(water);
 
 const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.5, 7);
@@ -50,6 +51,7 @@ const trunkMat = new THREE.MeshStandardMaterial({ color: 0x60432b, roughness: 1 
 const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
 let seed = 92741;
 function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+const animatedTrees = [];
 for (let i = 0; i < 145; i++) {
   const a = rand() * Math.PI * 2, r = 13 + rand() * 91;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
@@ -61,7 +63,7 @@ for (let i = 0; i < 145; i++) {
     const crown = new THREE.Mesh(leafGeo, leafMats[Math.floor(rand() * leafMats.length)]);
     crown.position.y = 3.1 + layer * 1.25; crown.scale.setScalar(1 - layer * 0.12); crown.castShadow = true; tree.add(crown);
   }
-  tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree);
+  tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
 for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
@@ -76,7 +78,8 @@ const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.8, 4, 8), bodyMat)
 const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), skinMat); head.position.y = 1.95; head.castShadow = true; player.add(head);
 const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x28251e })); hair.position.y = 2.08; player.add(hair);
 const legMat = new THREE.MeshStandardMaterial({ color: 0x303c32 });
-for (const x of [-0.2, 0.2]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.65, 8), legMat); leg.position.set(x, 0.35, 0); player.add(leg); }
+const playerLegs = [];
+for (const x of [-0.2, 0.2]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.65, 8), legMat); leg.position.set(x, 0.35, 0); player.add(leg); playerLegs.push(leg); }
 scene.add(player);
 
 const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false };
@@ -112,6 +115,12 @@ function heightAt(x,z){ return Math.sin(x*0.055)*1.2 + Math.cos(z*0.07)*0.9 + Ma
 function resize(){ const w = mount.clientWidth || innerWidth, h = mount.clientHeight || innerHeight; camera.aspect = w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h); }
 addEventListener("resize", resize); resize();
 const clock = new THREE.Clock();
+const birds = [];
+const birdMat = new THREE.MeshStandardMaterial({ color: 0x18271c, roughness: 0.8 });
+for(let i=0;i<7;i++){ const bird=new THREE.Group(); const body=new THREE.Mesh(new THREE.SphereGeometry(0.12,8,6),birdMat); body.scale.set(1.5,0.65,0.65); bird.add(body); const wingGeo=new THREE.BoxGeometry(0.34,0.035,0.16); const left=new THREE.Mesh(wingGeo,birdMat); left.position.x=-0.2; bird.add(left); const right=new THREE.Mesh(wingGeo,birdMat); right.position.x=0.2; bird.add(right); bird.userData={left,right,phase:rand()*6.28,radius:22+rand()*32,height:12+rand()*12,speed:0.12+rand()*0.1}; scene.add(bird); birds.push(bird); }
+const butterflies=[];
+const butterflyMat=new THREE.MeshStandardMaterial({color:0xf0c65a,emissive:0x503010,roughness:0.65,side:THREE.DoubleSide});
+for(let i=0;i<12;i++){const b=new THREE.Group();for(const side of [-1,1]){const wing=new THREE.Mesh(new THREE.CircleGeometry(0.13,8),butterflyMat);wing.position.x=side*0.12;wing.rotation.y=side*0.3;b.add(wing);}b.userData={phase:rand()*6.28,radius:5+rand()*24,height:1.2+rand()*3};scene.add(b);butterflies.push(b);}
 function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
@@ -122,12 +131,19 @@ function animate(){
   state.x += (Math.sin(state.yaw) * forward + Math.cos(state.yaw) * side) * speed * dt;
   state.z += (Math.cos(state.yaw) * forward - Math.sin(state.yaw) * side) * speed * dt;
   state.jump = Math.max(0, state.jump - dt * 1.7);
-  player.position.set(state.x, heightAt(state.x,state.z) + Math.sin((1-state.jump)*Math.PI)*Math.max(0,state.jump)*0.5, state.z);
+  player.position.set(state.x, heightAt(state.x,state.z) + (state.moving?Math.abs(Math.sin(clock.elapsedTime*10))*0.08:0) + Math.sin((1-state.jump)*Math.PI)*Math.max(0,state.jump)*0.5, state.z);
+  playerLegs[0].rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.65:0;playerLegs[1].rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.65:0;
   player.rotation.y = state.yaw + Math.atan2(side, Math.max(0.01,forward));
   const target = new THREE.Vector3(state.x - Math.sin(state.yaw)*8, heightAt(state.x,state.z)+5.3, state.z - Math.cos(state.yaw)*8);
   camera.position.lerp(target, 1 - Math.exp(-4*dt));
   camera.lookAt(state.x, heightAt(state.x,state.z)+1.1, state.z);
   water.position.y = 0.18 + Math.sin(clock.elapsedTime*1.5)*0.035;
+  const waterPos=waterGeometry.attributes.position;
+  for(let i=0;i<waterPos.count;i++){const x=waterPos.getX(i),z=waterPos.getY(i);waterPos.setZ(i,Math.sin(x*0.75+clock.elapsedTime*1.8)*0.09+Math.cos(z*1.1+clock.elapsedTime*1.25)*0.055);}
+  waterPos.needsUpdate=true;waterGeometry.computeVertexNormals();
+  for(const item of animatedTrees){item.tree.rotation.z=Math.sin(clock.elapsedTime*0.75+item.phase)*item.sway;item.tree.rotation.x=Math.cos(clock.elapsedTime*0.58+item.phase)*item.sway*0.55;}
+  for(let i=0;i<birds.length;i++){const b=birds[i],u=b.userData,a=clock.elapsedTime*u.speed+u.phase;b.position.set(state.x+Math.cos(a)*u.radius,u.height+Math.sin(a*2)*1.4,state.z+Math.sin(a)*u.radius);b.rotation.y=-a+Math.PI/2;u.left.rotation.z=Math.sin(clock.elapsedTime*12+u.phase)*0.65;u.right.rotation.z=-Math.sin(clock.elapsedTime*12+u.phase)*0.65;}
+  for(const b of butterflies){const u=b.userData,a=clock.elapsedTime*0.55+u.phase;b.position.set(state.x+Math.cos(a)*u.radius,u.height+Math.sin(a*2)*0.45,state.z+Math.sin(a)*u.radius);b.rotation.y=-a; b.scale.y=0.75+Math.abs(Math.sin(clock.elapsedTime*10+u.phase))*0.5;}
   if(mapCtx){ mapCtx.clearRect(0,0,240,160); mapCtx.fillStyle="#17271a"; mapCtx.fillRect(0,0,240,160); mapCtx.fillStyle="#368eaa"; mapCtx.fillRect(145,0,22,160); mapCtx.fillStyle="#c8e5a2"; mapCtx.beginPath(); mapCtx.arc(120+state.x,80+state.z,4,0,Math.PI*2); mapCtx.fill(); }
   renderer.render(scene,camera);
 }
