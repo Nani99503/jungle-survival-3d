@@ -888,7 +888,16 @@ const rockMat = new THREE.MeshPhysicalMaterial({
 });
 for(let i=0;i<(48);i++){
   const a=random()*Math.PI*2, r=7+random()*95;
-  const rockGeo=new THREE.DodecahedronGeometry(0.45+random()*1.15,1);
+  const rockGeo=new THREE.DodecahedronGeometry(0.45+random()*1.15,2);
+  // Small deterministic vertex variation breaks the perfectly smooth procedural rock silhouette.
+  const rockPositions = rockGeo.attributes.position;
+  for (let v = 0; v < rockPositions.count; v++) {
+    const vx = rockPositions.getX(v), vy = rockPositions.getY(v), vz = rockPositions.getZ(v);
+    const grain = 1 + 0.045 * Math.sin(vx * 17.0 + vz * 11.0) * Math.cos(vy * 13.0 - vx * 5.0);
+    rockPositions.setXYZ(v, vx * grain, vy * grain, vz * grain);
+  }
+  rockPositions.needsUpdate = true;
+  rockGeo.computeVertexNormals();
   const rock=new THREE.Mesh(rockGeo,rockMat.clone());
   rock.material.color.setHex(rockPalette[Math.floor(random()*rockPalette.length)]);
   rock.material.roughness=0.78+random()*0.2;
