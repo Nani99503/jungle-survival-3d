@@ -235,6 +235,9 @@ player.add(survivorAssetRoot);
 const survivorLoader = new GLTFLoader();
 const survivorModelUrl = "https://cdn.mint.gg/owned-artifacts/345db537d9511721361ece8f359731975285020afc400473d4a92256a73449f1";
 let survivorModelReady = false;
+let survivorMixer = null;
+let survivorActions = {};
+let activeSurvivorAction = null;
 survivorLoader.load(
   survivorModelUrl,
   (gltf) => {
@@ -258,10 +261,28 @@ survivorLoader.load(
       }
     });
     survivorAssetRoot.add(model);
-    // Keep the detailed procedural figure as a fallback only until the GLB arrives.
-    player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
-    survivorModelReady = true;
-    if (hint) hint.textContent = "REALISTIC SURVIVOR MODEL LOADED · USE THE PAD OR WASD";
+    if (gltf.animations && gltf.animations.length) {
+      survivorMixer = new THREE.AnimationMixer(model);
+      const clips = gltf.animations;
+      const choose = (terms) => clips.find(c => terms.some(t => c.name.toLowerCase().includes(t)));
+      const idle = choose(["idle","stand","breath"]) || clips[0];
+      const walk = choose(["walk","walking","run"]);
+      const run = choose(["run","sprint","jog"]) || walk;
+      const jump = choose(["jump","leap"]);
+      survivorActions = { idle: survivorMixer.clipAction(idle) };
+      if (walk) survivorActions.walk = survivorMixer.clipAction(walk);
+      if (run) survivorActions.run = survivorMixer.clipAction(run);
+      if (jump) survivorActions.jump = survivorMixer.clipAction(jump);
+      activeSurvivorAction = survivorActions.idle;
+      activeSurvivorAction.play();
+      player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
+      survivorModelReady = true;
+      if (hint) hint.textContent = "ANIMATED SURVIVOR LOADED · DRAG TO LOOK · PAD TO MOVE";
+    } else {
+      // A static GLB must not replace the animated built-in character.
+      survivorAssetRoot.visible = false;
+      if (hint) hint.textContent = "MODEL HAS NO ANIMATION CLIPS · USING ANIMATED SURVIVOR";
+    }
   },
   undefined,
   (error) => {
@@ -337,7 +358,7 @@ viewModel.visible=false; camera.add(viewModel);
 
 const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false, firstPerson: false };
 const keys = {};
-let joyX = 0, joyY = 0, dragging = false, lastX = 0;
+let joyX = 0, joyY = 0, dragging = false, lastX = 0, lookPitch = 0;
 const joystick = document.querySelector("#joystick");
 const stick = document.querySelector("#stick");
 function setStick(e) {
@@ -355,7 +376,7 @@ addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if(e.code =
 addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
 renderer.domElement.addEventListener("pointerdown", e => { if(e.pointerType === "mouse"){ dragging = true; lastX = e.clientX; } });
 addEventListener("pointerup", () => dragging = false);
-addEventListener("pointermove", e => { if(dragging){ state.yaw -= (e.clientX - lastX) * 0.006; lastX = e.clientX; } });
+addEventListener("pointermove", e => { if(dragging){ state.yaw -= (e.clientX - lastX) * 0.006; lookPitch = THREE.MathUtils.clamp(lookPitch - (e.movementY || 0) * 0.004, -0.48, 0.48); lastX = e.clientX; } });
 document.querySelector("#runButton")?.addEventListener("click", e => { state.running = !state.running; e.currentTarget.textContent = state.running ? "RUN: ON" : "RUN"; });
 const cameraButton=document.querySelector("#cameraButton");
 function setCameraMode(firstPerson){
@@ -374,7 +395,7 @@ renderer.domElement.addEventListener("pointerdown",e=>{
   else if(e.pointerType==="mouse"){dragging=true;lastX=e.clientX;}
 });
 renderer.domElement.addEventListener("pointermove",e=>{
-  if(lookPointer===e.pointerId){state.yaw-=(e.clientX-lookLastX)*0.006;lookLastX=e.clientX;}
+  if(lookPointer===e.pointerId){state.yaw-=(e.clientX-lookLastX)*0.006;lookPitch=THREE.MathUtils.clamp(lookPitch-(e.clientY-(e.targetY||e.clientY))*0.004,-0.48,0.48);lookLastX=e.clientX;}
 });
 renderer.domElement.addEventListener("pointerup",e=>{if(lookPointer===e.pointerId)lookPointer=null;});
 renderer.domElement.addEventListener("pointercancel",()=>lookPointer=null);
@@ -403,6 +424,7 @@ for(let i=0;i<12;i++){const b=new THREE.Group();for(const side of [-1,1]){const 
 function animate(){
   requestAnimationFrame(animate);
   const dt = Math.min(clock.getDelta(), 0.04);
+  if (survivorMixer) survivorMixer.update(dt);
   const forward = (keys.w || keys.arrowup ? 1 : 0) - (keys.s || keys.arrowdown ? 1 : 0) - joyY;
   const side = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0) + joyX;
   state.moving = Math.abs(forward) + Math.abs(side) > 0.08;
@@ -415,11 +437,20 @@ function animate(){
   playerArms[0].rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.42:0;
   playerArms[1].rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.42:0;
   player.rotation.y = state.yaw + Math.atan2(side, Math.max(0.01,forward));
+  if (survivorMixer) {
+    const desired = state.jump > 0.72 && survivorActions.jump ? survivorActions.jump : state.moving ? (state.running ? survivorActions.run : survivorActions.walk) : survivorActions.idle;
+    if (desired && desired !== activeSurvivorAction) {
+      activeSurvivorAction?.fadeOut(0.16);
+      desired.reset().fadeIn(0.16).play();
+      activeSurvivorAction = desired;
+    }
+    if (activeSurvivorAction && (activeSurvivorAction === survivorActions.run)) activeSurvivorAction.timeScale = 1.25;
+  }
   if(state.firstPerson){
     const eye=new THREE.Vector3(state.x,heightAt(state.x,state.z)+1.62,state.z);
     camera.position.lerp(eye,1-Math.exp(-12*dt));
     camera.rotation.order="YXZ";
-    camera.lookAt(eye.x+Math.sin(state.yaw),eye.y,eye.z+Math.cos(state.yaw));
+    camera.lookAt(eye.x+Math.sin(state.yaw),eye.y+Math.sin(lookPitch),eye.z+Math.cos(state.yaw));
     viewModel.position.set(0,-0.05,-0.55);
     viewModel.rotation.set(Math.sin(clock.elapsedTime*2)*0.008,0,0);
     leftViewArm.rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.045:0;
@@ -427,7 +458,7 @@ function animate(){
   }else{
     const target = new THREE.Vector3(state.x - Math.sin(state.yaw)*8, heightAt(state.x,state.z)+5.3, state.z - Math.cos(state.yaw)*8);
     camera.position.lerp(target, 1 - Math.exp(-4*dt));
-    camera.lookAt(state.x, heightAt(state.x,state.z)+1.1, state.z);
+    camera.lookAt(state.x, heightAt(state.x,state.z)+1.1+lookPitch*3, state.z);
   }
   // Living campsite VFX: flame flicker, rising embers, smoke and drifting mist.
   const t=clock.elapsedTime;
