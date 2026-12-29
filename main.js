@@ -65,7 +65,7 @@ const water = new THREE.Mesh(waterGeometry, new THREE.MeshStandardMaterial({ col
 water.rotation.x = -Math.PI / 2; water.position.set(10, 0.15, -35); scene.add(water);
 
 const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.5, 14, 3);
-const leafGeo = new THREE.SphereGeometry(1, 18, 14);
+const leafGeo = new THREE.IcosahedronGeometry(1, 2);
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x60432b, roughness: 1 });
 const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
 let seed = 92741;
@@ -107,11 +107,25 @@ for (let i = 0; i < 90; i++) {
   rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
 }
 
-// Dense, lightweight instanced ground cover for a richer forest floor.
-const grassGeometry = new THREE.ConeGeometry(0.11, 0.62, 5);
-grassGeometry.translate(0, 0.31, 0);
-const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x668b43, roughness: 1, vertexColors: true });
-const grassCount = 2600;
+// Natural grass clumps: crossed, gently curved blades instead of hundreds of dark cone spikes.
+const grassGeometry = new THREE.BufferGeometry();
+const bladePositions = [], bladeIndices = [];
+for (let blade = 0; blade < 3; blade++) {
+  const angle = blade * Math.PI / 3;
+  const dx = Math.cos(angle) * 0.105, dz = Math.sin(angle) * 0.105;
+  const base = blade * 6;
+  bladePositions.push(
+    -dx,0,-dz, dx,0,dz,
+    -dx*0.62,0.22,-dz*0.62, dx*0.62,0.22,dz*0.62,
+    -dx*0.12,0.43,-dz*0.12, dx*0.12,0.43,dz*0.12
+  );
+  bladeIndices.push(base,base+1,base+2, base+1,base+3,base+2, base+2,base+3,base+4, base+3,base+5,base+4);
+}
+grassGeometry.setAttribute("position",new THREE.Float32BufferAttribute(bladePositions,3));
+grassGeometry.setIndex(bladeIndices);
+grassGeometry.computeVertexNormals();
+const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x9bb66a, roughness: 1, side: THREE.DoubleSide });
+const grassCount = 3000;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
 const grassColor = new THREE.Color();
@@ -120,12 +134,12 @@ for (let i = 0; i < grassCount; i++) {
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x - 10) < 13 && Math.abs(z + 35) < 9) { grassDummy.position.set(1000, -100, 1000); }
   else { grassDummy.position.set(x, heightAt(x,z), z); }
-  grassDummy.rotation.y = rand() * Math.PI * 2;
-  const scale = 0.55 + rand() * 1.25;
-  grassDummy.scale.set(scale, scale, scale);
+  grassDummy.rotation.set(0,rand()*Math.PI*2,(rand()-0.5)*0.16);
+  const scale = 0.48 + rand() * 0.72;
+  grassDummy.scale.set(scale,scale,scale);
   grassDummy.updateMatrix();
   grass.setMatrixAt(i, grassDummy.matrix);
-  grassColor.setHSL(0.23 + rand() * 0.08, 0.35 + rand() * 0.25, 0.28 + rand() * 0.2);
+  grassColor.setHSL(0.22 + rand() * 0.075, 0.42 + rand() * 0.2, 0.34 + rand() * 0.16);
   grass.setColorAt(i, grassColor);
 }
 grass.instanceMatrix.needsUpdate = true;
