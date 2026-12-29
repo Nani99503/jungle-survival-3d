@@ -373,7 +373,8 @@ survivorLoader.load(
     const choose = (terms) => clips.find(c => terms.some(t => c.name.toLowerCase().includes(t)));
     const walk = choose(["walk","walking","locomotion"]);
     const run = choose(["run","sprint","jog"]);
-    const idle = choose(["idle","stand","breath"]);\n    const lookAround = choose(["look_around","look around","look"]);
+    const idle = choose(["idle","stand","breath"]);
+    const lookAround = choose(["look_around","look around","look"]);
     // Only use the external model when it contains a usable locomotion animation.
     // Otherwise keep the rounded, detailed built-in survivor visible.
     if (walk || run) {
