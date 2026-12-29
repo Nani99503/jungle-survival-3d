@@ -142,12 +142,25 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.98;
 mount.appendChild(renderer.domElement);
 
-const hemi = new THREE.HemisphereLight(0xc9e4f3, 0x27351f, 1.2);
+// Layered outdoor lighting: cool canopy fill, warm sun and a restrained ambient lift.
+const hemi = new THREE.HemisphereLight(0xd9eafa, 0x26351f, 1.28);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe6c2, 2.9);
+const ambientFill = new THREE.AmbientLight(0x8a9b78, 0.18);
+scene.add(ambientFill);
+const sun = new THREE.DirectionalLight(0xffe6c2, 2.75);
 sun.position.set(-35, 55, 25);
 sun.target.position.set(0,0,0);
 sun.castShadow = true;
+sun.shadow.mapSize.set(2048,2048);
+sun.shadow.camera.left = -58;
+sun.shadow.camera.right = 58;
+sun.shadow.camera.top = 58;
+sun.shadow.camera.bottom = -58;
+sun.shadow.camera.near = 1;
+sun.shadow.camera.far = 150;
+sun.shadow.bias = -0.00018;
+sun.shadow.normalBias = 0.025;
+sun.shadow.radius = 3;
 sun.shadow.mapSize.set(3072, 3072);
 sun.shadow.bias = -0.00008;
 sun.shadow.normalBias = 0.018;
@@ -371,7 +384,7 @@ function makeCanopyLeafTexture(){
 }
 const canopyLeafTexture=makeCanopyLeafTexture();
 const canopyLeafHeight=makeHeightTexture(canopyLeafTexture,0.48);
-const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, map:canopyLeafTexture, bumpMap:canopyLeafHeight, bumpScale:0.025, roughness:0.88, envMapIntensity:0.22, side:THREE.DoubleSide }));
+const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshPhysicalMaterial({ color, map:canopyLeafTexture, bumpMap:canopyLeafHeight, bumpScale:0.018, roughness:0.9, sheen:0.12, sheenColor:0x78965a, sheenRoughness:0.96, envMapIntensity:0.28, side:THREE.DoubleSide }));
 leafMats.forEach((material) => addFoliageWind(material, 0.16, 0.82));
 let seed = 92741;
 function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -565,7 +578,7 @@ function makeGrassTexture(){
 }
 const grassTexture=makeGrassTexture();
 const grassHeight=makeHeightTexture(grassTexture,0.34);
-const grassMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, map:grassTexture, bumpMap:grassHeight, bumpScale:0.012, roughness:0.94, side:THREE.DoubleSide });
+const grassMaterial = new THREE.MeshPhysicalMaterial({ color: 0xffffff, map:grassTexture, bumpMap:grassHeight, bumpScale:0.009, roughness:0.96, sheen:0.16, sheenColor:0x9aa96a, sheenRoughness:0.98, side:THREE.DoubleSide });
 addFoliageWind(grassMaterial, 0.24, 1.15);
 const grassCount = 14000;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
