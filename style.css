@@ -293,3 +293,12 @@ html,body{
 .water-vision span{left:24%;animation-delay:-.8s}.water-vision i{left:53%;width:6px;height:6px;animation-delay:-2.1s}.water-vision b{left:78%;width:12px;height:12px;animation-delay:-3s}
 @keyframes waterBubble{0%{transform:translateY(0) scale(.65);opacity:0}18%{opacity:.55}85%{opacity:.35}100%{transform:translateY(-115vh) scale(1.15);opacity:0}}
 @media(prefers-reduced-motion:reduce){.water-vision span,.water-vision i,.water-vision b{animation:none}}
+
+/* Underwater exploration HUD and pool camera tint. */
+.water-vision.underwater{opacity:1!important;background:linear-gradient(180deg,rgba(8,90,125,.30),rgba(4,55,89,.56) 58%,rgba(2,28,53,.72));box-shadow:inset 0 0 110px rgba(25,190,210,.30);mix-blend-mode:normal}
+.water-vision.underwater:after{content:"";position:absolute;inset:-20%;background:repeating-linear-gradient(165deg,transparent 0 42px,rgba(160,239,239,.055) 45px,transparent 53px);animation:underwaterCaustics 7s ease-in-out infinite alternate}
+@keyframes underwaterCaustics{from{transform:translate3d(-2%,0,0) rotate(-2deg)}to{transform:translate3d(2%,1%,0) rotate(2deg)}}
+.oxygen-vital{display:none}.oxygen-fill{background:#78dce5;box-shadow:0 0 9px #78dce5}
+#diveButton{width:58px!important;border-radius:28px!important;font-size:8px!important;letter-spacing:.4px!important}#diveButton.active{background:#247f91d9;border-color:#a8f0f1;box-shadow:0 0 16px #51c9d888}
+@media(max-width:700px){#diveButton{width:52px!important}}
+@media(prefers-reduced-motion:reduce){.water-vision.underwater:after{animation:none}}
