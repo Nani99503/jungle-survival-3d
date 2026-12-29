@@ -1958,6 +1958,52 @@ for(let i=0;i<7;i++){
 }
 scene.add(canopyFlock);
 
+// Quiet forest deer: simple articulated procedural meshes with gentle roaming and grazing.
+const forestDeer = [];
+const deerCoat = new THREE.MeshStandardMaterial({color:0x98613a,roughness:0.94});
+const deerLight = new THREE.MeshStandardMaterial({color:0xd2b18a,roughness:0.98});
+const deerDark = new THREE.MeshStandardMaterial({color:0x39291f,roughness:0.9});
+const deerGeo = {
+  body:new THREE.SphereGeometry(0.52,12,9),
+  neck:new THREE.CylinderGeometry(0.17,0.24,0.66,9),
+  head:new THREE.SphereGeometry(0.22,10,8),
+  ear:new THREE.ConeGeometry(0.075,0.25,6),
+  leg:new THREE.CylinderGeometry(0.055,0.07,0.62,7),
+  hoof:new THREE.CylinderGeometry(0.075,0.085,0.12,6),
+  tail:new THREE.ConeGeometry(0.09,0.28,6)
+};
+for(let i=0;i<3;i++){
+  const deer=new THREE.Group();
+  const torso=new THREE.Mesh(deerGeo.body,deerCoat);
+  torso.scale.set(0.82,0.88,1.48); torso.position.y=1.02; deer.add(torso);
+  const belly=new THREE.Mesh(new THREE.SphereGeometry(0.37,10,7),deerLight);
+  belly.scale.set(0.78,0.42,1.12); belly.position.set(0,0.78,0.03); deer.add(belly);
+  const neck=new THREE.Mesh(deerGeo.neck,deerCoat);
+  neck.position.set(0,1.38,-0.48); neck.rotation.x=-0.34; deer.add(neck);
+  const headPivot=new THREE.Group(); headPivot.position.set(0,1.66,-0.72); deer.add(headPivot);
+  const head=new THREE.Mesh(deerGeo.head,deerCoat); head.scale.set(0.9,0.9,1.25); head.position.z=-0.12; headPivot.add(head);
+  const muzzle=new THREE.Mesh(new THREE.SphereGeometry(0.12,8,6),deerLight);
+  muzzle.scale.set(0.9,0.72,1.2); muzzle.position.set(0,-0.08,-0.31); headPivot.add(muzzle);
+  for(const side of [-1,1]){
+    const ear=new THREE.Mesh(deerGeo.ear,deerCoat);
+    ear.position.set(side*0.17,0.13,-0.03); ear.rotation.z=side*0.45; headPivot.add(ear);
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(0.035,8,6),deerDark);
+    eye.position.set(side*0.19,0.015,-0.20); headPivot.add(eye);
+  }
+  const tail=new THREE.Mesh(deerGeo.tail,deerLight);
+  tail.position.set(0,1.13,0.72); tail.rotation.x=Math.PI/2; deer.add(tail);
+  const legs=[];
+  for(const x of [-0.27,0.27]) for(const z of [-0.43,0.43]){
+    const pivot=new THREE.Group(); pivot.position.set(x,0.82,z); deer.add(pivot);
+    const leg=new THREE.Mesh(deerGeo.leg,deerCoat); leg.position.y=-0.31; pivot.add(leg);
+    const hoof=new THREE.Mesh(deerGeo.hoof,deerDark); hoof.position.set(0,-0.62,-0.015); pivot.add(hoof);
+    legs.push(pivot);
+  }
+  deer.scale.setScalar(i===0?1:0.88+(i*0.04));
+  scene.add(deer);
+  forestDeer.push({deer,headPivot,tail,legs,phase:i*2.1,radius:11+i*5,pace:0.13+i*0.025});
+}
+
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
 
 // Dynamic weather: clear skies, tropical rain and a stronger monsoon squall.
@@ -2263,6 +2309,20 @@ function animate(now = 0) {
     const flap=Math.sin(elapsed*7.5+item.phase)*0.48;
     item.leftWing.rotation.z=0.12+flap;
     item.rightWing.rotation.z=-0.12-flap;
+  }
+  // Deer wander slowly through nearby clearings, pausing to look around and graze.
+  for(const item of forestDeer){
+    const travel=elapsed*item.pace+item.phase;
+    const x=player.x+Math.cos(travel)*item.radius;
+    const z=player.z+Math.sin(travel*0.78)*item.radius;
+    item.deer.position.set(x,terrainHeight(x,z),z);
+    item.deer.rotation.y=-Math.atan2(Math.cos(travel*0.78)*item.radius*0.78,-Math.sin(travel)*item.radius);
+    const gait=Math.sin(elapsed*3.2+item.phase);
+    const moving=Math.abs(Math.sin(travel*0.32+item.phase))>0.28;
+    item.legs.forEach((leg,index)=>{leg.rotation.x=moving?gait*(index%2===0?0.28:-0.28):0.025*Math.sin(elapsed+index);});
+    const graze=0.5+0.5*Math.sin(elapsed*0.34+item.phase);
+    item.headPivot.rotation.x=graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase);
+    item.tail.rotation.x=Math.PI/2+Math.sin(elapsed*2.1+item.phase)*0.16;
   }
   shaftUniforms.uTime.value = elapsed;
   dustMaterial.uniforms.uTime.value = elapsed;
