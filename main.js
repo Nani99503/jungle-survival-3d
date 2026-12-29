@@ -957,7 +957,7 @@ function selectWeapon(name){
  selectedWeapon=name;
  for(const [key,group] of Object.entries(weaponGroups))group.visible=key===name;
  for(const [key,group] of Object.entries(worldWeaponGroups))group.visible=key===name;
- worldWeaponRoot.visible=!state.firstPerson;
+ worldWeaponRoot.visible=true;
  const label=document.querySelector("#weaponButton");
  if(label)label.textContent="WEAPON: "+name.toUpperCase();
  if(hint)hint.textContent=name.toUpperCase()+" EQUIPPED";
