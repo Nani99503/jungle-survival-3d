@@ -10,7 +10,7 @@ if (!mount) throw new Error("Missing #scene element");
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x9db8a0);
-scene.fog = new THREE.Fog(0x9db8a0, 42, 175);
+scene.fog = new THREE.Fog(0x9db8a0, 55, 210);
 
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -28,7 +28,7 @@ scene.add(new THREE.HemisphereLight(0xd8edff, 0x34452b, 1.55));
 const sun = new THREE.DirectionalLight(0xffedce, 2.2);
 sun.position.set(-35, 55, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(768, 768);
+sun.shadow.mapSize.set(1536, 1536);
 sun.shadow.bias = -0.00012;
 sun.shadow.normalBias = 0.025;
 sun.shadow.camera.left = -65; sun.shadow.camera.right = 65;
@@ -41,7 +41,7 @@ function heightAt(x,z){
     + Math.sin(x*0.16+Math.cos(z*0.11))*0.28
     + Math.cos(z*0.19-x*0.07)*0.18;
 }
-const groundGeo = new THREE.PlaneGeometry(220, 220, 160, 160);
+const groundGeo = new THREE.PlaneGeometry(220, 220, 220, 220);
 groundGeo.rotateX(-Math.PI / 2);
 const pos = groundGeo.attributes.position;
 const groundColors = [];
@@ -60,12 +60,12 @@ groundGeo.computeVertexNormals();
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors:true, roughness: 1 }));
 ground.receiveShadow = true; scene.add(ground);
 
-const waterGeometry = new THREE.PlaneGeometry(22, 13, 32, 20);
+const waterGeometry = new THREE.PlaneGeometry(22, 13, 48, 32);
 const water = new THREE.Mesh(waterGeometry, new THREE.MeshStandardMaterial({ color: 0x3c9caa, roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.88 }));
 water.rotation.x = -Math.PI / 2; water.position.set(10, 0.15, -35); scene.add(water);
 
-const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.5, 7);
-const leafGeo = new THREE.ConeGeometry(2.6, 6, 8);
+const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.5, 14, 3);
+const leafGeo = new THREE.SphereGeometry(1, 18, 14);
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0x60432b, roughness: 1 });
 const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
 let seed = 92741;
@@ -88,21 +88,27 @@ for (let i = 0; i < 145; i++) {
     const limb=new THREE.Mesh(new THREE.CylinderGeometry(.025,.075,1.15,5),trunkMat);
     limb.position.set(Math.cos(angle)*.52,y,Math.sin(angle)*.52);limb.rotation.z=Math.cos(angle)*.72;limb.rotation.x=Math.sin(angle)*.72;tree.add(limb);
   }
-  for (let layer = 0; layer < 3; layer++) {
+  // Overlapping rounded foliage clusters create a fuller, less triangular canopy.
+  for (let cluster = 0; cluster < 7; cluster++) {
     const crown = new THREE.Mesh(leafGeo, leafMats[Math.floor(rand() * leafMats.length)]);
-    crown.position.y = 3.1 + layer * 1.25; crown.scale.setScalar(1 - layer * 0.12); crown.castShadow = true; tree.add(crown);
+    const angle = cluster * 2.399;
+    const ring = cluster === 0 ? 0 : 0.92 + rand() * 0.38;
+    crown.position.set(Math.cos(angle) * ring, 3.05 + (cluster % 3) * 0.92, Math.sin(angle) * ring);
+    crown.scale.set(1.35 + rand() * 0.38, 1.05 + rand() * 0.32, 1.25 + rand() * 0.42);
+    crown.rotation.y = rand() * Math.PI * 2;
+    crown.castShadow = true; crown.receiveShadow = true; tree.add(crown);
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
 for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 0), new THREE.MeshStandardMaterial({ color: 0x777b68, roughness: 1 }));
+  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + rand() * 0.8, 1), new THREE.MeshStandardMaterial({ color: 0x777b68, roughness: 1 }));
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
   rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
 }
 
 // Dense, lightweight instanced ground cover for a richer forest floor.
-const grassGeometry = new THREE.ConeGeometry(0.11, 0.62, 3);
+const grassGeometry = new THREE.ConeGeometry(0.11, 0.62, 5);
 grassGeometry.translate(0, 0.31, 0);
 const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x668b43, roughness: 1, vertexColors: true });
 const grassCount = 2600;
@@ -153,7 +159,7 @@ const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), skinMat); he
 const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x28251e })); hair.position.y = 2.08; player.add(hair);
 const legMat = new THREE.MeshStandardMaterial({ color: 0x303c32 });
 const playerLegs = [];
-for (const x of [-0.2, 0.2]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.65, 8), legMat); leg.position.set(x, 0.35, 0); player.add(leg); playerLegs.push(leg); }
+for (const x of [-0.2, 0.2]) { const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.125,0.42,5,10), legMat); leg.position.set(x, 0.35, 0); player.add(leg); playerLegs.push(leg); }
 scene.add(player);
 
 // Detailed third-person survivor: layered clothes, face, backpack, arms and boots.
@@ -166,10 +172,10 @@ const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xe8e4d5,roughness:0.5
 const pupilMat = new THREE.MeshStandardMaterial({color:0x171b17,roughness:0.35});
 const detailMat = new THREE.MeshStandardMaterial({color:0x4a2e22,roughness:0.8});
 const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,roughness:0.32});
-const chest = new THREE.Mesh(new THREE.BoxGeometry(0.68,0.62,0.48),shirtMat);
-chest.position.set(0,1.42,0.015); chest.castShadow=true; player.add(chest);
-const vest = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.55,0.505),vestMat);
-vest.position.set(0,1.43,0.025); vest.castShadow=true; player.add(vest);
+const chest = new THREE.Mesh(new THREE.CapsuleGeometry(0.34,0.42,8,18),shirtMat);
+chest.position.set(0,1.42,0.015); chest.scale.set(1,1,0.72); chest.castShadow=true; player.add(chest);
+const vest = new THREE.Mesh(new THREE.CapsuleGeometry(0.36,0.34,8,18),vestMat);
+vest.position.set(0,1.43,0.025); vest.scale.set(1,1,0.75); vest.castShadow=true; player.add(vest);
 const vestPocketGeo = new THREE.BoxGeometry(0.19,0.16,0.035);
 for(const x of [-0.2,0.2]){
  const pocket=new THREE.Mesh(vestPocketGeo,strapMat);pocket.position.set(x,1.34,0.29);player.add(pocket);
