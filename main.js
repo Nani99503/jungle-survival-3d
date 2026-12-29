@@ -1277,6 +1277,99 @@ for (let i = 0; i < (58); i++) {
   fernColonies.add(fern);
 }
 
+// Tropical understory accents: broad banana leaves, hanging vines and fallen logs.
+const jungleAccentPlants = new THREE.Group();
+const bananaLeafMat = new THREE.MeshStandardMaterial({ color: 0x397d38, roughness: 0.88, side: THREE.DoubleSide });
+const bananaVeinMat = new THREE.MeshStandardMaterial({ color: 0x9ab66a, roughness: 0.95 });
+const vineMat = new THREE.MeshStandardMaterial({ color: 0x365f32, roughness: 0.96 });
+const logMat = new THREE.MeshStandardMaterial({ color: 0x59402c, roughness: 1 });
+const logEndMat = new THREE.MeshStandardMaterial({ color: 0x9a7650, roughness: 1 });
+const flowerMats = [0xe7a6c4,0xf0c94b,0xd7d5e9].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.82, side: THREE.DoubleSide }));
+const accentWindGroups = [];
+for (let i = 0; i < 24; i++) {
+  const a = random() * Math.PI * 2;
+  const r = 8 + random() * 43;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const plant = new THREE.Group();
+  const leafCount = 4 + Math.floor(random() * 3);
+  for (let j = 0; j < leafCount; j++) {
+    const angle = j / leafCount * Math.PI * 2 + random() * 0.5;
+    const length = 0.8 + random() * 0.65;
+    const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.5, 9, 6), bananaLeafMat);
+    leaf.scale.set(0.12, 0.045, length * 0.72);
+    leaf.position.set(Math.cos(angle) * length * 0.35, 0.35 + random() * 0.12, Math.sin(angle) * length * 0.35);
+    leaf.rotation.y = -angle;
+    leaf.rotation.x = -0.18 - random() * 0.2;
+    plant.add(leaf);
+    const vein = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, length, 5), bananaVeinMat);
+    vein.position.set(Math.cos(angle) * length * 0.25, 0.37, Math.sin(angle) * length * 0.25);
+    vein.rotation.z = Math.cos(angle) * 0.55;
+    vein.rotation.x = Math.sin(angle) * 0.55;
+    plant.add(vein);
+  }
+  plant.position.set(x, terrainHeight(x,z) + 0.04, z);
+  plant.rotation.y = random() * Math.PI * 2;
+  plant.scale.setScalar(0.75 + random() * 0.65);
+  jungleAccentPlants.add(plant);
+  accentWindGroups.push({ plant, phase: random() * Math.PI * 2, amount: 0.018 + random() * 0.02 });
+}
+for (let i = 0; i < 18; i++) {
+  const a = random() * Math.PI * 2;
+  const r = 10 + random() * 47;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const vine = new THREE.Group();
+  const points = [];
+  const length = 1.5 + random() * 2.2;
+  for (let j = 0; j <= 6; j++) {
+    const t = j / 6;
+    points.push(new THREE.Vector3(Math.sin(t * Math.PI) * 0.22, -t * length, Math.cos(t * Math.PI * 1.5) * 0.12));
+  }
+  const curve = new THREE.CatmullRomCurve3(points);
+  const strand = new THREE.Mesh(new THREE.TubeGeometry(curve, 10, 0.018, 5, false), vineMat);
+  vine.add(strand);
+  vine.position.set(x, terrainHeight(x,z) + 3.1 + random() * 2.0, z);
+  jungleAccentPlants.add(vine);
+  accentWindGroups.push({ plant: vine, phase: random() * Math.PI * 2, amount: 0.012 });
+}
+for (let i = 0; i < 12; i++) {
+  const a = random() * Math.PI * 2;
+  const r = 7 + random() * 42;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const log = new THREE.Group();
+  const length = 1.2 + random() * 1.8;
+  const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.21, length, 7), logMat);
+  trunk.rotation.z = Math.PI / 2;
+  log.add(trunk);
+  for (const side of [-1,1]) {
+    const end = new THREE.Mesh(new THREE.CircleGeometry(0.16, 8), logEndMat);
+    end.position.x = side * length * 0.5;
+    end.rotation.y = side * Math.PI / 2;
+    log.add(end);
+  }
+  log.position.set(x, terrainHeight(x,z) + 0.19, z);
+  log.rotation.y = random() * Math.PI * 2;
+  jungleAccentPlants.add(log);
+}
+for (let i = 0; i < 30; i++) {
+  const a = random() * Math.PI * 2;
+  const r = 5 + random() * 38;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  const flower = new THREE.Group();
+  for (let p = 0; p < 5; p++) {
+    const petal = new THREE.Mesh(new THREE.SphereGeometry(0.07, 7, 5), flowerMats[i % flowerMats.length]);
+    petal.scale.set(1, 0.35, 0.62);
+    petal.position.set(Math.cos(p * Math.PI * 0.4) * 0.09, 0.16, Math.sin(p * Math.PI * 0.4) * 0.09);
+    petal.rotation.y = -p * Math.PI * 0.4;
+    flower.add(petal);
+  }
+  const center = new THREE.Mesh(new THREE.SphereGeometry(0.045, 6, 5), bananaVeinMat);
+  center.position.y = 0.17;
+  flower.add(center);
+  flower.position.set(x, terrainHeight(x,z) + 0.02, z);
+  jungleAccentPlants.add(flower);
+}
+scene.add(jungleAccentPlants);
+
 // Broadleaf ground plants and tiny flowering accents break up repeated grass tufts.
 const broadLeafMat = new THREE.MeshStandardMaterial({ color: 0x477c3c, roughness: 1, side: THREE.DoubleSide });
 const broadLeafGeo = new THREE.PlaneGeometry(.22, .72);
@@ -2718,6 +2811,11 @@ function animate(now = 0) {
     const graze=0.5+0.5*Math.sin(elapsed*0.34+item.phase);
     item.headPivot.rotation.x=item.alert>0.2?-0.16:(graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase));
     item.tail.rotation.x=Math.PI/2+Math.sin(elapsed*2.1+item.phase)*0.16;
+  }
+  // Tropical understory leaves and hanging vines sway softly in the breeze.
+  for (const item of accentWindGroups) {
+    item.plant.rotation.z = Math.sin(elapsed * 1.15 + item.phase) * item.amount;
+    item.plant.rotation.x = Math.cos(elapsed * 0.82 + item.phase) * item.amount * 0.55;
   }
   // Dragonflies hover and circle above the pool with rapidly fluttering wings.
   for (const item of jungleDragonflies) {
