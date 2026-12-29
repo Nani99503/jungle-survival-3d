@@ -925,10 +925,39 @@ weaponPart(new THREE.BoxGeometry(.11,.055,.25),glowMat,gunGroup,[.5,-.055,-.87])
 weaponPart(new THREE.BoxGeometry(.19,.045,.16),darkMetal,gunGroup,[.5,-.055,-.68]);
 for(const group of Object.values(weaponGroups))group.visible=false;
 viewModel.visible=false;camera.add(viewModel);
+
+// Third-person equipment is attached directly to the survivor's right hand.
+const worldWeaponRoot=new THREE.Group();
+playerArms[1].add(worldWeaponRoot);
+worldWeaponRoot.position.set(0,-.78,.12);
+worldWeaponRoot.rotation.set(-.25,0,-.12);
+const worldWeaponGroups={};
+function worldPart(parent,geometry,material,pos,rot){
+ const mesh=new THREE.Mesh(geometry,material);mesh.position.set(...pos);
+ if(rot)mesh.rotation.set(...rot);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;
+}
+const worldAxe=new THREE.Group();worldWeaponGroups.axe=worldAxe;worldWeaponRoot.add(worldAxe);
+worldPart(worldAxe,new THREE.CylinderGeometry(.035,.045,.78,12),toolWood,[0,-.05,0],[0,0,-.08]);
+worldPart(worldAxe,new THREE.BoxGeometry(.34,.22,.11),darkMetal,[.11,.36,0],[0,0,-.18]);
+worldPart(worldAxe,new THREE.ConeGeometry(.13,.26,12),edgeMat,[.30,.36,0],[0,0,-Math.PI/2]);
+worldPart(worldAxe,new THREE.TorusGeometry(.052,.012,8,16),darkMetal,[0,-.38,0],[Math.PI/2,0,0]);
+const worldKnife=new THREE.Group();worldWeaponGroups.knife=worldKnife;worldWeaponRoot.add(worldKnife);
+worldPart(worldKnife,new THREE.BoxGeometry(.10,.27,.075),gripMat,[0,-.22,0]);
+worldPart(worldKnife,new THREE.BoxGeometry(.22,.05,.08),darkMetal,[0,-.06,0]);
+worldPart(worldKnife,new THREE.ConeGeometry(.075,.48,7),edgeMat,[0,.20,0],[0,0,Math.PI]);
+const worldGun=new THREE.Group();worldWeaponGroups.gun=worldGun;worldWeaponRoot.add(worldGun);
+worldPart(worldGun,new THREE.BoxGeometry(.24,.19,.43),darkMetal,[0,.02,0]);
+worldPart(worldGun,new THREE.BoxGeometry(.15,.26,.17),gripMat,[0,-.20,.08],[.15,0,0]);
+worldPart(worldGun,new THREE.CylinderGeometry(.045,.045,.32,14),edgeMat,[0,.03,-.34],[Math.PI/2,0,0]);
+worldPart(worldGun,new THREE.BoxGeometry(.12,.045,.18),glowMat,[0,.12,-.12]);
+for(const group of Object.values(worldWeaponGroups))group.visible=false;
+
 let selectedWeapon="axe",attackTimer=0,attackCooldown=0,attackPulse=null;
 function selectWeapon(name){
  selectedWeapon=name;
  for(const [key,group] of Object.entries(weaponGroups))group.visible=key===name;
+ for(const [key,group] of Object.entries(worldWeaponGroups))group.visible=key===name;
+ worldWeaponRoot.visible=!state.firstPerson;
  const label=document.querySelector("#weaponButton");
  if(label)label.textContent="WEAPON: "+name.toUpperCase();
  if(hint)hint.textContent=name.toUpperCase()+" EQUIPPED";
@@ -1140,6 +1169,14 @@ function animate(){
   playerLegs[1].position.y=.35+oppositeLift*.055*gaitAmount;
   playerArms[0].rotation.x=-stride*.48*gaitAmount;
   playerArms[1].rotation.x=stride*.48*gaitAmount;
+  const attackPhase=attackTimer>0?1-attackTimer/.42:0;
+  const attackEnvelope=attackTimer>0?Math.sin(attackPhase*Math.PI):0;
+  playerArms[1].rotation.x=(state.moving?stride*.48*gaitAmount:0)+(attackTimer>0?-1.05*attackEnvelope:0);
+  playerArms[1].rotation.z=(state.moving?.035:0)+(attackTimer>0?-.42*attackEnvelope:0);
+  body.rotation.x=attackTimer>0?-.10*attackEnvelope:0;
+  worldWeaponRoot.rotation.x=attackTimer>0?-.25*attackEnvelope: -.25;
+  viewModel.visible=state.firstPerson;
+  worldWeaponRoot.visible=!state.firstPerson && worldWeaponGroups[selectedWeapon].visible;
   playerArms[0].rotation.z=state.moving?-.035:0;
   playerArms[1].rotation.z=state.moving?.035:0;
   chest.rotation.x=state.moving?.025+Math.sin(gaitPhase*2)*.018:0;
