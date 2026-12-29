@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { SurvivalCarryController } from "./js/animations/survivalCarry.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
@@ -979,6 +980,7 @@ function attack(){
 
 
 const state = { x: 0, z: 8, yaw: 0, moving: false, running: false, jump: 0, weather: 0, sound: false, firstPerson: false, velocityX: 0, velocityZ: 0 };
+const carryController = new SurvivalCarryController(THREE, { scene, player, camera, viewModel, leftViewArm, rightViewArm, heightAt, hint });
 const keys = {};
 let mapLastDraw=-1;
 function drawWorldMap(){
@@ -1106,10 +1108,10 @@ document.querySelector("#weatherButton")?.addEventListener("click", e => {
   waterMaterial.roughness = state.weather === 2 ? .11 : state.weather === 1 ? .16 : .2;
 });
 document.querySelector("#soundButton")?.addEventListener("click", e => { state.sound = !state.sound; e.currentTarget.textContent = state.sound ? "SOUND: ON" : "SOUND: OFF"; });
-document.querySelector("#actionButton")?.addEventListener("click", () => { if(hint) hint.textContent = "INTERACT · APPROACH AN OBJECT"; });
+document.querySelector("#actionButton")?.addEventListener("click", () => carryController.interact(state));
 document.querySelector("#weaponButton")?.addEventListener("click",()=>{const order=["axe","gun","knife"];selectWeapon(order[(order.indexOf(selectedWeapon)+1)%order.length]);});
 document.querySelector("#attackButton")?.addEventListener("click",attack);
-addEventListener("keydown",e=>{if(e.repeat)return;if(e.key.toLowerCase()==="f")attack();if(e.key.toLowerCase()==="q"){const order=["axe","gun","knife"];selectWeapon(order[(order.indexOf(selectedWeapon)+1)%order.length]);}});
+addEventListener("keydown",e=>{if(e.repeat)return;if(e.key.toLowerCase()==="f")attack();if(e.key.toLowerCase()==="e")carryController.interact(state);if(e.key.toLowerCase()==="q"){const order=["axe","gun","knife"];selectWeapon(order[(order.indexOf(selectedWeapon)+1)%order.length]);}});
 document.querySelector("#gearButton")?.addEventListener("click", () => { sun.intensity = sun.intensity > 2 ? 1.2 : 2.2; });
 
 function resize(){
@@ -1248,6 +1250,7 @@ function animate(){
     mapLastDraw=clock.elapsedTime;
     drawWorldMap();
   }
+  carryController.update(dt, state, player, chest, playerArms);
   renderer.render(scene,camera);
 }
 animate();
