@@ -1958,6 +1958,47 @@ for(let i=0;i<7;i++){
 }
 scene.add(canopyFlock);
 
+// Colourful butterflies flutter through nearby clearings. Each insect uses
+// only a few low-poly meshes and shares materials to stay friendly to mobile GPUs.
+const jungleButterflies = [];
+const butterflyBodyMat = new THREE.MeshStandardMaterial({ color: 0x29251d, roughness: 0.82 });
+const butterflyWingMats = [
+  new THREE.MeshStandardMaterial({ color: 0xf2a33b, roughness: 0.72, side: THREE.DoubleSide, emissive: 0x241000 }),
+  new THREE.MeshStandardMaterial({ color: 0x54c9c0, roughness: 0.72, side: THREE.DoubleSide, emissive: 0x08201e }),
+  new THREE.MeshStandardMaterial({ color: 0xb68adf, roughness: 0.72, side: THREE.DoubleSide, emissive: 0x170d24 }),
+  new THREE.MeshStandardMaterial({ color: 0xe8799b, roughness: 0.72, side: THREE.DoubleSide, emissive: 0x260b13 })
+];
+const butterflyBodyGeo = new THREE.CapsuleGeometry(0.025, 0.13, 3, 5);
+const butterflyWingGeo = new THREE.SphereGeometry(1, 8, 6);
+for (let i = 0; i < 9; i++) {
+  const butterfly = new THREE.Group();
+  const body = new THREE.Mesh(butterflyBodyGeo, butterflyBodyMat);
+  body.rotation.x = Math.PI / 2;
+  butterfly.add(body);
+  const wingMat = butterflyWingMats[i % butterflyWingMats.length];
+  const leftPivot = new THREE.Group();
+  const rightPivot = new THREE.Group();
+  leftPivot.position.x = -0.025;
+  rightPivot.position.x = 0.025;
+  const leftWing = new THREE.Mesh(butterflyWingGeo, wingMat);
+  leftWing.scale.set(0.17, 0.012, 0.12);
+  leftWing.position.x = -0.13;
+  const rightWing = new THREE.Mesh(butterflyWingGeo, wingMat);
+  rightWing.scale.set(0.17, 0.012, 0.12);
+  rightWing.position.x = 0.13;
+  leftPivot.add(leftWing);
+  rightPivot.add(rightWing);
+  butterfly.add(leftPivot, rightPivot);
+  scene.add(butterfly);
+  jungleButterflies.push({
+    butterfly, leftPivot, rightPivot,
+    phase: i * 1.73,
+    radius: 5.5 + (i % 4) * 1.7,
+    height: 1.35 + (i % 3) * 0.62,
+    speed: 0.24 + (i % 3) * 0.035
+  });
+}
+
 // Quiet forest deer: simple articulated procedural meshes with gentle roaming and grazing.
 const forestDeer = [];
 const deerCoat = new THREE.MeshStandardMaterial({color:0x98613a,roughness:0.94});
@@ -2309,6 +2350,23 @@ function animate(now = 0) {
     const flap=Math.sin(elapsed*7.5+item.phase)*0.48;
     item.leftWing.rotation.z=0.12+flap;
     item.rightWing.rotation.z=-0.12-flap;
+  }
+  // Butterflies weave gently between clearings with a quick, alternating wing beat.
+  for (const item of jungleButterflies) {
+    const flight = elapsed * item.speed + item.phase;
+    const drift = Math.sin(flight * 1.7) * 1.15;
+    const x = player.x + Math.cos(flight) * item.radius + drift;
+    const z = player.z + Math.sin(flight * 0.82) * item.radius - 2;
+    item.butterfly.position.set(
+      x,
+      terrainHeight(x, z) + item.height + Math.sin(flight * 2.2) * 0.34,
+      z
+    );
+    item.butterfly.rotation.y = -Math.atan2(Math.cos(flight * 0.82) * 0.82, -Math.sin(flight));
+    item.butterfly.rotation.x = Math.sin(flight * 1.3) * 0.12;
+    const flap = Math.sin(elapsed * 13.5 + item.phase) * 0.72;
+    item.leftPivot.rotation.z = flap;
+    item.rightPivot.rotation.z = -flap;
   }
   // Deer wander slowly through nearby clearings, pausing to look around and graze.
   for(const item of forestDeer){
