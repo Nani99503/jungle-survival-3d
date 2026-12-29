@@ -532,6 +532,64 @@ for (let i = 0; i < 145; i++) {
   rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);
 }
 
+
+// FOREST FLOOR DETAIL INSTANCES: fallen leaves, small twigs and scattered litter.
+{
+  const leafGeo = new THREE.PlaneGeometry(0.34, 0.19, 2, 3);
+  const lp = leafGeo.attributes.position;
+  for (let i=0;i<lp.count;i++) {
+    const x=lp.getX(i), y=lp.getY(i);
+    lp.setZ(i, Math.sin((x/0.34+0.5)*Math.PI)*0.025*(1-Math.abs(y)/0.19));
+  }
+  leafGeo.computeVertexNormals();
+  leafGeo.rotateX(-Math.PI/2);
+  const leafMat = new THREE.MeshStandardMaterial({
+    color:0xffffff, roughness:0.96, side:THREE.DoubleSide,
+    vertexColors:false, envMapIntensity:0.12
+  });
+  const leafCount=1050;
+  const leaves=new THREE.InstancedMesh(leafGeo,leafMat,leafCount);
+  const dummy=new THREE.Object3D();
+  const palette=[0x5b4b2c,0x77613a,0x3d542d,0x8a7044,0x4b422b,0x68713a];
+  for(let i=0;i<leafCount;i++){
+    const a=rand()*Math.PI*2, r=5+Math.sqrt(rand())*101;
+    const x=Math.cos(a)*r+(rand()-.5)*5;
+    const z=Math.sin(a)*r+(rand()-.5)*5;
+    dummy.position.set(x,heightAt(x,z)+0.035+rand()*0.018,z);
+    dummy.rotation.set((rand()-.5)*0.18,rand()*Math.PI*2,(rand()-.5)*0.18);
+    const s=0.55+rand()*1.15;
+    dummy.scale.set(s,s,s*(0.7+rand()*.45));
+    dummy.updateMatrix();
+    leaves.setMatrixAt(i,dummy.matrix);
+    leaves.setColorAt(i,new THREE.Color(palette[Math.floor(rand()*palette.length)]));
+  }
+  leaves.instanceMatrix.needsUpdate=true;
+  if(leaves.instanceColor) leaves.instanceColor.needsUpdate=true;
+  leaves.receiveShadow=true;
+  scene.add(leaves);
+
+  // Thin weathered sticks, distributed sparsely so the ground stays readable.
+  const twigGeo=new THREE.CylinderGeometry(0.012,0.022,1,5,1);
+  const twigMat=new THREE.MeshStandardMaterial({color:0x493522,roughness:1});
+  const twigCount=190;
+  const twigs=new THREE.InstancedMesh(twigGeo,twigMat,twigCount);
+  const axis=new THREE.Vector3(0,1,0);
+  for(let i=0;i<twigCount;i++){
+    const a=rand()*Math.PI*2,r=7+Math.sqrt(rand())*96;
+    const x=Math.cos(a)*r,z=Math.sin(a)*r;
+    const length=0.28+rand()*0.9;
+    dummy.position.set(x,heightAt(x,z)+0.045,z);
+    dummy.quaternion.setFromUnitVectors(axis,new THREE.Vector3((rand()-.5)*0.16,1,(rand()-.5)*0.16).normalize());
+    dummy.rotation.y=rand()*Math.PI*2;
+    dummy.scale.set(0.7+rand()*.6,length,0.7+rand()*.6);
+    dummy.updateMatrix();
+    twigs.setMatrixAt(i,dummy.matrix);
+  }
+  twigs.instanceMatrix.needsUpdate=true;
+  twigs.receiveShadow=true;
+  scene.add(twigs);
+}
+
 // Dense, fine tropical grass tufts with individually curved, tapered blades.
 const grassGeometry = new THREE.BufferGeometry();
 const bladePositions = [], bladeUvs = [], bladeIndices = [];
