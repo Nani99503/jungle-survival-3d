@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 
 const mount = document.querySelector("#scene");
 const waterVision = document.querySelector("#waterVision");
@@ -124,12 +125,39 @@ renderer.setSize(viewWidth, viewHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
+// pmndrs handles tone mapping at the end of the post-processing chain.
+renderer.toneMapping = THREE.NoToneMapping;
 renderer.toneMappingExposure = isMobileDevice ? 1.08 : 1.12;
 renderer.useLegacyLights = false;
 renderer.domElement.setAttribute("aria-label", "3D jungle game view");
 renderer.domElement.style.touchAction = "none";
 mount.appendChild(renderer.domElement);
+
+// pmndrs post-processing: restrained bloom and vignette for a cinematic image.
+// Mobile uses reduced effect resolution and no MSAA to keep GPU cost controlled.
+let composer = null;
+try {
+  const bloomEffect = new BloomEffect({
+    intensity: isMobileDevice ? 0.42 : 0.58,
+    luminanceThreshold: 0.76,
+    luminanceSmoothing: 0.16,
+    mipmapBlur: true,
+    resolutionScale: isMobileDevice ? 0.45 : 0.7
+  });
+  const vignetteEffect = new VignetteEffect({ offset: 0.32, darkness: 0.22 });
+  const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
+  composer = new EffectComposer(renderer, {
+    multisampling: isMobileDevice ? 0 : Math.min(2, renderer.capabilities.maxSamples)
+  });
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new EffectPass(camera, bloomEffect, vignetteEffect));
+  composer.addPass(new EffectPass(camera, toneMappingEffect));
+  composer.setSize(viewWidth * activeRenderPixelRatio, viewHeight * activeRenderPixelRatio);
+} catch (postFxError) {
+  console.warn("Post-processing unavailable; using standard Three.js rendering.", postFxError);
+  composer = null;
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+}
 
 scene.add(new THREE.HemisphereLight(0xcfe6d0, 0x283322, 1.65));
 const sun = new THREE.DirectionalLight(0xffedc6, 2.2);
@@ -3104,6 +3132,7 @@ function adaptRenderQuality(frameSeconds, elapsed) {
     activeRenderPixelRatio = next;
     renderer.setPixelRatio(activeRenderPixelRatio);
     renderer.setSize(mount.clientWidth || innerWidth, mount.clientHeight || innerHeight, false);
+    if (composer) composer.setSize((mount.clientWidth || innerWidth) * activeRenderPixelRatio, (mount.clientHeight || innerHeight) * activeRenderPixelRatio);
   }
 }
 
@@ -3489,7 +3518,8 @@ function animate(now = 0) {
   if(waterVision) waterVision.style.opacity=wading?"1":"0";
   skyUniforms.uTime.value = elapsed;
   skyDome.position.copy(camera.position);
-  renderer.render(scene,camera);
+  if (composer) composer.render(dt);
+  else renderer.render(scene,camera);
   if (elapsed - lastMapDraw > 0.16) { drawMiniMap(); lastMapDraw = elapsed; }
 }
 animate();
@@ -3499,4 +3529,5 @@ addEventListener("resize",()=>{
   camera.aspect=w/h;camera.updateProjectionMatrix();
   activeRenderPixelRatio = Math.min(devicePixelRatio || 1, maxRenderPixelRatio, activeRenderPixelRatio);
   renderer.setPixelRatio(renderPixelRatio());renderer.setSize(w,h);
+  if (composer) composer.setSize(w * activeRenderPixelRatio, h * activeRenderPixelRatio);
 });
