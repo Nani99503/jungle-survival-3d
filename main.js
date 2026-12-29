@@ -2014,6 +2014,37 @@ for(let i=0;i<7;i++){
 }
 scene.add(canopyFlock);
 
+// Ground-dwelling jungle snakes: smooth segmented bodies follow a slow S-curve.
+const jungleSnakes = [];
+const snakeBodyMat = new THREE.MeshStandardMaterial({ color: 0x45633a, roughness: 0.86 });
+const snakeBellyMat = new THREE.MeshStandardMaterial({ color: 0xb4a16b, roughness: 0.92 });
+const snakeMarkMat = new THREE.MeshStandardMaterial({ color: 0x263b29, roughness: 0.9 });
+const snakeSegmentGeo = new THREE.SphereGeometry(0.105, 8, 6);
+for (let i = 0; i < 3; i++) {
+  const snake = new THREE.Group();
+  const segments = [];
+  for (let j = 0; j < 17; j++) {
+    const segment = new THREE.Mesh(snakeSegmentGeo, j % 3 === 0 ? snakeMarkMat : snakeBodyMat);
+    const taper = 1 - (j / 17) * 0.66;
+    segment.scale.set(0.82 * taper, 0.62 * taper, 1.55);
+    snake.add(segment);
+    segments.push(segment);
+  }
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 7), snakeBodyMat);
+  head.scale.set(0.92, 0.68, 1.28);
+  snake.add(head);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), snakeBellyMat);
+  belly.scale.set(0.82, 0.24, 1.0);
+  snake.add(belly);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), snakeBellyMat);
+    eye.position.set(side * 0.095, 0.055, -0.10);
+    head.add(eye);
+  }
+  scene.add(snake);
+  jungleSnakes.push({ snake, segments, head, belly, phase: i * 2.2, radius: 7 + i * 4, speed: 0.12 + i * 0.025 });
+}
+
 // Colourful butterflies flutter through nearby clearings. Each insect uses
 // only a few low-poly meshes and shares materials to stay friendly to mobile GPUs.
 const jungleButterflies = [];
@@ -2447,6 +2478,33 @@ function animate(now = 0) {
     const graze=0.5+0.5*Math.sin(elapsed*0.34+item.phase);
     item.headPivot.rotation.x=graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase);
     item.tail.rotation.x=Math.PI/2+Math.sin(elapsed*2.1+item.phase)*0.16;
+  }
+  // Snakes glide across the forest floor; each body segment follows the same
+  // curved path with a small delay to create a continuous slithering motion.
+  for (const item of jungleSnakes) {
+    const travel = elapsed * item.speed + item.phase;
+    const pathX = player.x + Math.cos(travel) * item.radius;
+    const pathZ = player.z + Math.sin(travel * 0.72) * item.radius;
+    const pathAngle = travel * 0.72;
+    const pointAt = t => {
+      const x = pathX + Math.cos(t) * 2.1;
+      const z = pathZ + Math.sin(t * 0.72) * 1.8;
+      return new THREE.Vector3(x, terrainHeight(x, z) + 0.13, z);
+    };
+    for (let j = 0; j < item.segments.length; j++) {
+      const t = travel - j * 0.105;
+      const p = pointAt(t);
+      const next = pointAt(t + 0.035);
+      const segment = item.segments[j];
+      segment.position.copy(p);
+      segment.rotation.y = Math.atan2(next.x - p.x, next.z - p.z);
+      segment.rotation.x = Math.sin(t * 2.2) * 0.08;
+    }
+    const headPos = pointAt(travel + 0.10);
+    item.head.position.copy(headPos);
+    item.head.rotation.y = Math.atan2(Math.cos(pathAngle) * 0.72, -Math.sin(travel));
+    item.belly.position.set(headPos.x, headPos.y - 0.055, headPos.z);
+    item.belly.rotation.y = item.head.rotation.y;
   }
   shaftUniforms.uTime.value = elapsed;
   dustMaterial.uniforms.uTime.value = elapsed;
