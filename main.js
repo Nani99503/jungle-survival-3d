@@ -2496,6 +2496,116 @@ const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
 // Dynamic weather: clear skies, tropical rain and a stronger monsoon squall.
 // The rain is a single GPU point layer; forest geometry and vegetation counts stay unchanged.
 const weatherButton = document.querySelector("#weatherButton");
+const soundButton = document.querySelector("#soundButton");
+let jungleAudio = null;
+let soundEnabled = false;
+let soundWeatherGain = null;
+let soundBirdAt = 0;
+function makeJungleSoundscape() {
+  const AudioCtor = window.AudioContext || window.webkitAudioContext;
+  if (!AudioCtor) {
+    hint.textContent = "AUDIO NOT SUPPORTED ON THIS DEVICE";
+    hintResetToken++;
+    return false;
+  }
+  const ctx = new AudioCtor();
+  const master = ctx.createGain();
+  master.gain.value = 0.0001;
+  master.connect(ctx.destination);
+
+  // Soft filtered noise creates distant river and foliage ambience without audio files.
+  const noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+  const noiseData = noiseBuffer.getChannelData(0);
+  for (let i = 0; i < noiseData.length; i++) noiseData[i] = (Math.random() * 2 - 1) * 0.32;
+  const noise = ctx.createBufferSource();
+  noise.buffer = noiseBuffer;
+  noise.loop = true;
+  const riverFilter = ctx.createBiquadFilter();
+  riverFilter.type = "lowpass";
+  riverFilter.frequency.value = 520;
+  const riverGain = ctx.createGain();
+  riverGain.gain.value = 0.12;
+  noise.connect(riverFilter).connect(riverGain).connect(master);
+  noise.start();
+
+  const windFilter = ctx.createBiquadFilter();
+  windFilter.type = "bandpass";
+  windFilter.frequency.value = 340;
+  windFilter.Q.value = 0.45;
+  const windGain = ctx.createGain();
+  windGain.gain.value = 0.035;
+  const windNoise = ctx.createBufferSource();
+  windNoise.buffer = noiseBuffer;
+  windNoise.loop = true;
+  windNoise.connect(windFilter).connect(windGain).connect(master);
+  windNoise.start();
+
+  const insect = ctx.createOscillator();
+  insect.type = "sine";
+  insect.frequency.value = 2850;
+  const insectPulse = ctx.createGain();
+  insectPulse.gain.value = 0.008;
+  insect.connect(insectPulse).connect(master);
+  insect.start();
+
+  const weatherGain = ctx.createGain();
+  weatherGain.gain.value = 0.0;
+  const rainFilter = ctx.createBiquadFilter();
+  rainFilter.type = "highpass";
+  rainFilter.frequency.value = 900;
+  const rainNoise = ctx.createBufferSource();
+  rainNoise.buffer = noiseBuffer;
+  rainNoise.loop = true;
+  rainNoise.connect(rainFilter).connect(weatherGain).connect(master);
+  rainNoise.start();
+
+  jungleAudio = { ctx, master, windGain, riverGain, insectPulse, weatherGain };
+  soundWeatherGain = weatherGain;
+  return true;
+}
+function toggleJungleSound() {
+  if (!jungleAudio && !makeJungleSoundscape()) return;
+  soundEnabled = !soundEnabled;
+  const { ctx, master } = jungleAudio;
+  if (soundEnabled) ctx.resume();
+  master.gain.cancelScheduledValues(ctx.currentTime);
+  master.gain.setTargetAtTime(soundEnabled ? 0.72 : 0.0001, ctx.currentTime, 0.35);
+  soundButton.textContent = soundEnabled ? "SOUND: ON" : "SOUND: OFF";
+  soundButton.setAttribute("aria-pressed", String(soundEnabled));
+  soundButton.classList.toggle("active", soundEnabled);
+}
+soundButton?.addEventListener("click", toggleJungleSound);
+function updateJungleAudio(elapsed) {
+  if (!soundEnabled || !jungleAudio) return;
+  const { ctx, windGain, riverGain, insectPulse, weatherGain } = jungleAudio;
+  const now = ctx.currentTime;
+  const storm = weatherModeIndex === 2;
+  const rain = weatherModeIndex === 1;
+  windGain.gain.setTargetAtTime(storm ? 0.09 : rain ? 0.055 : 0.035, now, 0.8);
+  riverGain.gain.setTargetAtTime(storm ? 0.16 : 0.12, now, 0.8);
+  insectPulse.gain.setTargetAtTime(storm ? 0.002 : 0.008, now, 1.2);
+  weatherGain.gain.setTargetAtTime(storm ? 0.16 : rain ? 0.085 : 0.0, now, 0.8);
+
+  // Short, quiet synthetic bird calls are spaced out to avoid constant repetition.
+  if (elapsed > soundBirdAt) {
+    soundBirdAt = elapsed + 5.5 + Math.random() * 7.0;
+    const osc = ctx.createOscillator();
+    const tone = ctx.createGain();
+    osc.type = "sine";
+    const start = now;
+    const base = 1350 + Math.random() * 650;
+    osc.frequency.setValueAtTime(base, start);
+    osc.frequency.exponentialRampToValueAtTime(base * (1.25 + Math.random() * 0.25), start + 0.11);
+    osc.frequency.exponentialRampToValueAtTime(base * 0.82, start + 0.24);
+    tone.gain.setValueAtTime(0.0001, start);
+    tone.gain.exponentialRampToValueAtTime(0.035, start + 0.035);
+    tone.gain.exponentialRampToValueAtTime(0.0001, start + 0.28);
+    osc.connect(tone).connect(ctx.destination);
+    osc.start(start);
+    osc.stop(start + 0.3);
+  }
+}
+
 const weatherModes = ["CLEAR", "RAIN", "STORM"];
 let weatherModeIndex = 0;
 let windStrength = 1;
@@ -2784,6 +2894,7 @@ function animate(now = 0) {
   const dt = Math.min(lastFrameTime ? (now - lastFrameTime) / 1000 : 1 / 30, 0.05);
   lastFrameTime = now;
   const elapsed = clock.getElapsedTime();
+  updateJungleAudio(elapsed);
   // Birds glide in a loose formation and flap gently above the moving player.
   for(const item of flockBirds){
     const angle=elapsed*item.speed+item.phase;
