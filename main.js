@@ -276,28 +276,63 @@ water.material.opacity=0.76;
 water.material.depthWrite=false;
 water.material.needsUpdate=true;
 water.rotation.x=-Math.PI/2;water.position.set(10,0.18,-35);water.receiveShadow=true;scene.add(water);
-// Subtle depth bed beneath the reflective surface: darker toward the channel centre.
-const riverBedGeo=new THREE.PlaneGeometry(22,13,32,20);
+// Procedural riverbed PBR maps: mottled mineral sediment, fine grain and varied roughness.
+function makeRiverBedMaps(){
+ const size=256,albedo=document.createElement("canvas"),normal=document.createElement("canvas"),rough=document.createElement("canvas");
+ albedo.width=albedo.height=normal.width=normal.height=rough.width=rough.height=size;
+ const ac=albedo.getContext("2d"),nc=normal.getContext("2d"),rc=rough.getContext("2d");
+ const ai=ac.createImageData(size,size),ni=nc.createImageData(size,size),ri=rc.createImageData(size,size);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4;
+  const wave=Math.sin(x*.11+Math.sin(y*.07)*2)*5+Math.sin(y*.19+x*.035)*4;
+  const grit=(rand()-.5)*36,base=THREE.MathUtils.clamp(93+wave+grit,38,145);
+  ai.data[i]=base*.72;ai.data[i+1]=base*.83;ai.data[i+2]=base*.73;ai.data[i+3]=255;
+  const n=128+(rand()-.5)*38;ni.data[i]=n;ni.data[i+1]=n;ni.data[i+2]=245;ni.data[i+3]=255;
+  const rv=THREE.MathUtils.clamp(190+(rand()-.5)*55,125,245);ri.data[i]=ri.data[i+1]=ri.data[i+2]=rv;ri.data[i+3]=255;
+ }
+ ac.putImageData(ai,0,0);nc.putImageData(ni,0,0);rc.putImageData(ri,0,0);
+ const make=(canvas,srgb=false)=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(3,2);t.anisotropy=8;if(srgb)t.colorSpace=THREE.SRGBColorSpace;return t;};
+ return {map:make(albedo,true),normalMap:make(normal),roughnessMap:make(rough)};
+}
+const riverBedMaps=makeRiverBedMaps();
+// Subtle depth bed beneath the water: darker in the channel centre, textured at the edges.
+const riverBedGeo=new THREE.PlaneGeometry(22,13,48,28);
 riverBedGeo.rotateX(-Math.PI/2);
 const bedPos=riverBedGeo.attributes.position,bedColors=[];
-const bedNear=new THREE.Color(0x52634b),bedDeep=new THREE.Color(0x102f35);
+const bedNear=new THREE.Color(0x78816a),bedDeep=new THREE.Color(0x16343a);
 for(let i=0;i<bedPos.count;i++){
- const x=bedPos.getX(i),z=bedPos.getZ(i);
- const edge=THREE.MathUtils.clamp(Math.abs(x)/11,0,1);
- const c=bedDeep.clone().lerp(bedNear,Math.pow(edge,.72)*.7);
+ const x=bedPos.getX(i),edge=THREE.MathUtils.clamp(Math.abs(x)/11,0,1);
+ const c=bedDeep.clone().lerp(bedNear,Math.pow(edge,.72)*.78);
  bedColors.push(c.r,c.g,c.b);
 }
 riverBedGeo.setAttribute("color",new THREE.Float32BufferAttribute(bedColors,3));
-const riverBed=new THREE.Mesh(riverBedGeo,new THREE.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:1}));
+const riverBed=new THREE.Mesh(riverBedGeo,new THREE.MeshStandardMaterial({color:0xffffff,map:riverBedMaps.map,normalMap:riverBedMaps.normalMap,normalScale:new THREE.Vector2(.45,.45),roughnessMap:riverBedMaps.roughnessMap,vertexColors:true,roughness:.9}));
 riverBed.position.set(10,0.015,-35);scene.add(riverBed);
-// Underwater stones sit below the waterline to create visible scale and depth at the edges.
-const riverStoneMat=new THREE.MeshStandardMaterial({color:0x53645a,roughness:1});
-for(let i=0;i<34;i++){
- const x=10+(rand()-.5)*18,z=-35+(rand()-.5)*9,scale=.12+rand()*.3;
- const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(scale,1),riverStoneMat);
- stone.position.set(x,0.055+rand()*.035,z);stone.scale.y=.45+rand()*.3;
- stone.rotation.set(rand(),rand()*Math.PI,rand());stone.receiveShadow=true;scene.add(stone);
+// Rounded, naturally irregular river stones with mineral mottling and PBR surface response.
+const stoneCanvas=document.createElement("canvas");stoneCanvas.width=stoneCanvas.height=256;
+const stoneCtx=stoneCanvas.getContext("2d"),stonePixels=stoneCtx.createImageData(256,256);
+for(let y=0;y<256;y++)for(let x=0;x<256;x++){
+ const i=(y*256+x)*4,n=(rand()-.5)*44,vein=Math.sin(x*.075+Math.sin(y*.04)*2)*8;
+ stonePixels.data[i]=THREE.MathUtils.clamp(105+n+vein,42,170);
+ stonePixels.data[i+1]=THREE.MathUtils.clamp(116+n+vein,48,178);
+ stonePixels.data[i+2]=THREE.MathUtils.clamp(108+n+vein,45,166);stonePixels.data[i+3]=255;
 }
+stoneCtx.putImageData(stonePixels,0,0);
+const stoneAlbedo=new THREE.CanvasTexture(stoneCanvas);stoneAlbedo.colorSpace=THREE.SRGBColorSpace;stoneAlbedo.wrapS=stoneAlbedo.wrapT=THREE.RepeatWrapping;stoneAlbedo.anisotropy=8;
+const riverStoneMat=new THREE.MeshPhysicalMaterial({color:0xffffff,map:stoneAlbedo,roughness:.82,metalness:.015,clearcoat:.12,clearcoatRoughness:.72,bumpMap:riverBedMaps.normalMap,bumpScale:.025});
+for(let i=0;i<52;i++){
+ const x=10+(rand()-.5)*18,z=-35+(rand()-.5)*9,scale=.13+rand()*.34;
+ const geo=new THREE.IcosahedronGeometry(scale,2),p=geo.attributes.position;
+ for(let v=0;v<p.count;v++){const k=1+(rand()-.5)*.14;p.setXYZ(v,p.getX(v)*k,p.getY(v)*(0.82+rand()*.25),p.getZ(v)*k);}
+ p.needsUpdate=true;geo.computeVertexNormals();
+ const stone=new THREE.Mesh(geo,riverStoneMat);
+ stone.position.set(x,0.045+rand()*.045,z);stone.scale.y=.48+rand()*.34;
+ stone.rotation.set(rand()*.4,rand()*Math.PI,rand()*.4);stone.receiveShadow=true;scene.add(stone);
+}
+// Thin physically based water coat adds screen-space transmission/refraction over planar reflections.
+const waterRefractionMat=new THREE.MeshPhysicalMaterial({color:0x9ac5c3,metalness:0,roughness:.12,ior:1.333,transmission:.22,thickness:.75,clearcoat:.9,clearcoatRoughness:.1,transparent:true,opacity:.3,depthWrite:false});
+const waterRefraction=new THREE.Mesh(waterGeometry.clone(),waterRefractionMat);
+waterRefraction.rotation.x=-Math.PI/2;waterRefraction.position.set(10,0.195,-35);waterRefraction.renderOrder=2;scene.add(waterRefraction);
 // Broken shoreline foam and small ripples soften the boundary between water and mud.
 const shoreMat=new THREE.MeshBasicMaterial({color:0xc8d5c8,transparent:true,opacity:.19,depthWrite:false});
 for(let i=0;i<24;i++){
