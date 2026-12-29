@@ -85,7 +85,10 @@ groundGeo.computeVertexNormals();
 function makeSoilTexture(){
  const c=document.createElement("canvas");c.width=c.height=512;const g=c.getContext("2d");
  g.fillStyle="#554b35";g.fillRect(0,0,512,512);let n=24680;const rnd=()=>{n=(n*16807)%2147483647;return(n-1)/2147483646;};
- for(let i=0;i<5000;i++){const x=rnd()*512,y=rnd()*512,r=.4+rnd()*3.8,v=Math.floor(55+rnd()*85);g.fillStyle=rnd()>.52?"rgba("+(v+12)+","+(v+5)+","+(v-10)+","+(.12+rnd()*.24)+")":"rgba(20,25,15,"+(.08+rnd()*.2)+")";g.beginPath();g.ellipse(x,y,r*1.8,r,rnd()*Math.PI,0,Math.PI*2);g.fill();}
+ for(let i=0;i<7200;i++){const x=rnd()*512,y=rnd()*512,r=.35+rnd()*4.2,v=Math.floor(48+rnd()*105);g.fillStyle=rnd()>.48?"rgba("+(v+14)+","+(v+7)+","+(v-12)+","+(.1+rnd()*.26)+")":"rgba(18,22,14,"+(.08+rnd()*.22)+")";g.beginPath();g.ellipse(x,y,r*1.9,r,rnd()*Math.PI,0,Math.PI*2);g.fill();}
+  // Fine root fibres, scattered grit, leaf fragments and darker damp soil pockets.
+  for(let i=0;i<620;i++){const x=rnd()*512,y=rnd()*512;g.strokeStyle=i%3?"rgba(34,27,17,.24)":"rgba(161,133,83,.22)";g.lineWidth=.5+rnd()*1.4;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+8+rnd()*16,y-4+rnd()*8,x+12+rnd()*30,y+2+rnd()*18);g.stroke();}
+  for(let i=0;i<150;i++){const x=rnd()*512,y=rnd()*512;g.fillStyle=i%2?"rgba(35,65,28,.5)":"rgba(112,91,51,.45)";g.beginPath();g.ellipse(x,y,2+rnd()*7,1+rnd()*3,rnd()*Math.PI,0,Math.PI*2);g.fill();}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,8);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const soilTexture=makeSoilTexture();
@@ -337,13 +340,33 @@ for (let i = 0; i < 82; i++) {
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
-const rockMat = new THREE.MeshStandardMaterial({ color:0x777b68, roughness:0.96, roughnessMap:soilPBR.roughnessMap, normalMap:soilPBR.normalMap, normalScale:new THREE.Vector2(0.58,0.58), aoMap:soilPBR.aoMap, aoMapIntensity:0.62, metalness:0.015, bumpMap:soilHeight, bumpScale:0.025 });
-for (let i = 0; i < 90; i++) {
-  const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
-  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 2), rockMat);
-enableAoUv(rock.geometry);
-  const x=Math.cos(a)*r,z=Math.sin(a)*r;
-  rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=false; rock.receiveShadow=false; scene.add(rock);
+// Separate weathered stone material: mineral mottling, granular roughness and chipped edges.
+function makeRockTexture(){
+  const c=document.createElement("canvas");c.width=c.height=512;const g=c.getContext("2d");
+  const grad=g.createLinearGradient(0,0,512,512);grad.addColorStop(0,"#77786c");grad.addColorStop(.5,"#55594f");grad.addColorStop(1,"#898579");g.fillStyle=grad;g.fillRect(0,0,512,512);
+  let q=98231;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
+  for(let i=0;i<12500;i++){const x=rnd()*512,y=rnd()*512,r=.4+rnd()*3.2,v=Math.floor(65+rnd()*125);g.fillStyle=i%2?"rgba("+v+","+(v+2)+","+(v-5)+","+(.08+rnd()*.28)+")":"rgba(25,29,26,"+(.06+rnd()*.2)+")";g.beginPath();g.arc(x,y,r,0,Math.PI*2);g.fill();}
+  for(let i=0;i<180;i++){const x=rnd()*512,y=rnd()*512;g.strokeStyle="rgba(24,27,24,"+(.18+rnd()*.28)+")";g.lineWidth=.5+rnd()*1.6;g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-.5)*18,y+(rnd()-.5)*24);g.stroke();}
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+const rockTexture=makeRockTexture();
+const rockHeight=makeHeightTexture(rockTexture,1.05);
+const rockPBR=makePBRCompanions(rockHeight,rockTexture,3.0);
+const rockMat = new THREE.MeshStandardMaterial({color:0xffffff,map:rockTexture,roughness:0.94,roughnessMap:rockPBR.roughnessMap,normalMap:rockPBR.normalMap,normalScale:new THREE.Vector2(.72,.72),aoMap:rockPBR.aoMap,aoMapIntensity:.78,metalness:0.01,bumpMap:rockHeight,bumpScale:.045});
+for (let i = 0; i < 145; i++) {
+  const a=rand()*Math.PI*2,r=7+rand()*94,base=.28+rand()*1.05;
+  const geo=new THREE.DodecahedronGeometry(base,2);
+  const p=geo.attributes.position;
+  for(let v=0;v<p.count;v++){
+    const wobble=1+(rand()-.5)*.16;
+    p.setXYZ(v,p.getX(v)*wobble,p.getY(v)*(0.82+rand()*.28),p.getZ(v)*wobble);
+  }
+  p.needsUpdate=true;geo.computeVertexNormals();enableAoUv(geo);
+  const rock=new THREE.Mesh(geo,rockMat),x=Math.cos(a)*r,z=Math.sin(a)*r;
+  rock.position.set(x,heightAt(x,z)+base*.24,z);
+  rock.rotation.set(rand()*.45,rand()*Math.PI,rand()*.45);
+  rock.scale.set(.85+rand()*.55,.55+rand()*.55,.78+rand()*.58);
+  rock.castShadow=true;rock.receiveShadow=true;scene.add(rock);
 }
 
 // Dense, fine tropical grass tufts with individually curved, tapered blades.
