@@ -30,15 +30,29 @@ sun.shadow.camera.left = -65; sun.shadow.camera.right = 65;
 sun.shadow.camera.top = 65; sun.shadow.camera.bottom = -65;
 scene.add(sun);
 
-const groundGeo = new THREE.PlaneGeometry(220, 220, 100, 100);
+function heightAt(x,z){
+  return Math.sin(x*0.055)*1.2 + Math.cos(z*0.07)*0.9
+    + Math.sin((x+z)*0.025)*1.7
+    + Math.sin(x*0.16+Math.cos(z*0.11))*0.28
+    + Math.cos(z*0.19-x*0.07)*0.18;
+}
+const groundGeo = new THREE.PlaneGeometry(220, 220, 160, 160);
 groundGeo.rotateX(-Math.PI / 2);
 const pos = groundGeo.attributes.position;
+const groundColors = [];
+const groundColor = new THREE.Color();
 for (let i = 0; i < pos.count; i++) {
   const x = pos.getX(i), z = pos.getZ(i);
-  pos.setY(i, Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7);
+  const h = heightAt(x,z);
+  pos.setY(i,h);
+  const variation = (Math.sin(x*0.31+z*0.17)+Math.cos(z*0.27-x*0.13))*0.035;
+  const damp = Math.max(0,Math.sin(x*0.08)*Math.cos(z*0.06))*0.055;
+  groundColor.setHSL(0.255 + variation*0.12,0.34 + damp,0.24 + variation + damp);
+  groundColors.push(groundColor.r,groundColor.g,groundColor.b);
 }
+groundGeo.setAttribute("color",new THREE.Float32BufferAttribute(groundColors,3));
 groundGeo.computeVertexNormals();
-const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0x55734a, roughness: 1 }));
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors:true, roughness: 1 }));
 ground.receiveShadow = true; scene.add(ground);
 
 const waterGeometry = new THREE.PlaneGeometry(22, 13, 32, 20);
@@ -56,7 +70,7 @@ for (let i = 0; i < 145; i++) {
   const a = rand() * Math.PI * 2, r = 13 + rand() * 91;
   const x = Math.cos(a) * r, z = Math.sin(a) * r;
   if (Math.abs(x - 10) < 13 && Math.abs(z + 35) < 9) continue;
-  const y = Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7;
+  const y = heightAt(x,z);
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 1.75; trunk.castShadow = true; tree.add(trunk);
   for (let layer = 0; layer < 3; layer++) {
@@ -68,7 +82,8 @@ for (let i = 0; i < 145; i++) {
 for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
   const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 0), new THREE.MeshStandardMaterial({ color: 0x777b68, roughness: 1 }));
-  rock.position.set(Math.cos(a) * r, 0.15, Math.sin(a) * r); rock.scale.y = 0.55; rock.castShadow = true; scene.add(rock);
+  const x=Math.cos(a)*r,z=Math.sin(a)*r;
+  rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
 }
 
 // Dense, lightweight instanced ground cover for a richer forest floor.
@@ -155,7 +170,6 @@ document.querySelector("#soundButton")?.addEventListener("click", e => { state.s
 document.querySelector("#actionButton")?.addEventListener("click", () => { if(hint) hint.textContent = "KEEP EXPLORING THE FOREST"; });
 document.querySelector("#gearButton")?.addEventListener("click", () => { sun.intensity = sun.intensity > 2 ? 1.2 : 2.2; });
 
-function heightAt(x,z){ return Math.sin(x*0.055)*1.2 + Math.cos(z*0.07)*0.9 + Math.sin((x+z)*0.025)*1.7; }
 function resize(){ const w = mount.clientWidth || innerWidth, h = mount.clientHeight || innerHeight; camera.aspect = w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h); }
 addEventListener("resize", resize); resize();
 const clock = new THREE.Clock();
