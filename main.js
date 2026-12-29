@@ -1689,8 +1689,29 @@ function updatePlayerSurfaceEffects(elapsed, moving, airborne, terrainY) {
   const dx=(player.x-poolX)/10.44;
   const dz=(player.z-poolZ)/6.84;
   const inPool=(dx*dx+dz*dz)<1;
-  stepSurface=inPool?"water":(weatherModeIndex>0?"mud":"grass");
+  const slopeX=Math.abs(terrainHeight(player.x+0.8,player.z)-terrainHeight(player.x-0.8,player.z));
+  const slopeZ=Math.abs(terrainHeight(player.x,player.z+0.8)-terrainHeight(player.x,player.z-0.8));
+  stepSurface=inPool?"water":((slopeX+slopeZ)>1.05?"stone":(weatherModeIndex>0?"mud":"grass"));
   const active=inPool&&moving&&!airborne;
+  if(moving&&!airborne&&elapsed-lastStepAt>(running?0.31:0.43)){
+    lastStepAt=elapsed;
+    if(soundEnabled&&jungleAudio){
+      const ctx=jungleAudio.ctx,now=ctx.currentTime;
+      const master=jungleAudio.master;
+      const wet=stepSurface==="water",mud=stepSurface==="mud",stone=stepSurface==="stone";
+      const osc=ctx.createOscillator(),gain=ctx.createGain(),filter=ctx.createBiquadFilter();
+      osc.type="triangle";
+      const base=wet?115:mud?72:stone?165:98;
+      osc.frequency.setValueAtTime(base*(running?1.12:1),now);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(38,base*0.48),now+0.085);
+      filter.type="lowpass";filter.frequency.value=wet?900:stone?1250:620;
+      gain.gain.setValueAtTime(0.0001,now);
+      gain.gain.exponentialRampToValueAtTime(wet?0.055:stone?0.045:0.028,now+0.008);
+      gain.gain.exponentialRampToValueAtTime(0.0001,now+0.12);
+      osc.connect(filter).connect(gain).connect(master);
+      osc.start(now);osc.stop(now+0.13);
+    }
+  }
   playerStepRing.visible=active;
   stepDrops.visible=active;
   if(!active){playerStepRingMat.opacity=0;stepDropMat.opacity=0;return;}
