@@ -73,6 +73,16 @@ for (let i = 0; i < 145; i++) {
   const y = heightAt(x,z);
   const tree = new THREE.Group();
   const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 1.75; trunk.castShadow = true; tree.add(trunk);
+  // Bark ridges and layered needle clusters add silhouette and surface detail.
+  for(let groove=0;groove<5;groove++){
+    const bark=new THREE.Mesh(new THREE.CylinderGeometry(.018,.028,2.8,5),new THREE.MeshStandardMaterial({color:groove%2?0x493522:0x765235,roughness:1}));
+    bark.position.set(Math.cos(groove*1.256)*.23,1.7,Math.sin(groove*1.256)*.23);tree.add(bark);
+  }
+  for(let branch=0;branch<9;branch++){
+    const y=2.15+branch*.34, angle=branch*2.399;
+    const limb=new THREE.Mesh(new THREE.CylinderGeometry(.025,.075,1.15,5),trunkMat);
+    limb.position.set(Math.cos(angle)*.52,y,Math.sin(angle)*.52);limb.rotation.z=Math.cos(angle)*.72;limb.rotation.x=Math.sin(angle)*.72;tree.add(limb);
+  }
   for (let layer = 0; layer < 3; layer++) {
     const crown = new THREE.Mesh(leafGeo, leafMats[Math.floor(rand() * leafMats.length)]);
     crown.position.y = 3.1 + layer * 1.25; crown.scale.setScalar(1 - layer * 0.12); crown.castShadow = true; tree.add(crown);
@@ -171,6 +181,11 @@ for(const x of [-0.22,0.22]){
  const sidePocket=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.25,0.22),vestMat);
  sidePocket.position.set(x*2.15,1.36,-0.31);backpack.add(sidePocket);
 }
+// Rolled sleeping mat and metal water flask on the backpack.
+const bedroll=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.58,12),new THREE.MeshStandardMaterial({color:0x8b7652,roughness:1}));
+bedroll.rotation.z=Math.PI/2;bedroll.position.set(0,1.91,-.53);backpack.add(bedroll);
+const flask=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.28,10),new THREE.MeshStandardMaterial({color:0x87918a,metalness:.55,roughness:.35}));
+flask.position.set(.38,1.42,-.31);backpack.add(flask);
 player.add(backpack);
 const playerArms=[];
 for(const x of [-0.49,0.49]){
@@ -181,6 +196,13 @@ for(const x of [-0.49,0.49]){
  forearm.position.set(0,-0.56,0.025);forearm.castShadow=true;armPivot.add(forearm);
  const handMesh=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,10),skinMat);
  handMesh.position.set(0,-0.79,0.045);armPivot.add(handMesh);
+ // Five individually modelled fingers and a thumb on each hand.
+ for(let finger=0;finger<4;finger++){
+   const digit=new THREE.Mesh(new THREE.CapsuleGeometry(.026,.105,3,6),skinMat);
+   digit.position.set((finger-1.5)*.052,-.89,.105);digit.rotation.x=-.18;armPivot.add(digit);
+ }
+ const thumb=new THREE.Mesh(new THREE.CapsuleGeometry(.03,.1,3,6),skinMat);
+ thumb.position.set(x<0?.105:-.105,-.82,.11);thumb.rotation.z=x<0?-.65:.65;armPivot.add(thumb);
  player.add(armPivot);playerArms.push(armPivot);
 }
 for(let i=0;i<2;i++){
@@ -226,6 +248,23 @@ const shelter=new THREE.Group();shelter.position.set(-3,0,1.5);camp.add(shelter)
 for(const x of [-1.25,1.25]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,1.9,7),poleMat);pole.position.set(x,.95,0);shelter.add(pole);}
 const tarp=new THREE.Mesh(new THREE.BoxGeometry(2.9,.08,1.9),new THREE.MeshStandardMaterial({color:0x77714e,roughness:1,side:THREE.DoubleSide}));tarp.position.set(0,1.85,0);tarp.rotation.z=-.16;tarp.castShadow=true;shelter.add(tarp);
 for(let i=0;i<5;i++){const wood=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.85,7),logMat);wood.rotation.z=Math.PI/2;wood.position.set(2.1,.12+i*.12,-.5);camp.add(wood);}
+// Fallen branches, broadleaf clusters and leaf litter break up the repeated forest floor.
+const fallenLogMat=new THREE.MeshStandardMaterial({color:0x493321,roughness:1});
+for(let i=0;i<34;i++){
+ const a=rand()*Math.PI*2,r=9+rand()*77,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ if(Math.abs(x-10)<14&&Math.abs(z+35)<10)continue;
+ const log=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.7+rand()*1.8,7),fallenLogMat);
+ log.position.set(x,heightAt(x,z)+.16,z);log.rotation.set((rand()-.5)*.15,rand()*Math.PI,(rand()-.5)*.12);log.castShadow=true;log.receiveShadow=true;scene.add(log);
+}
+const leafGeo=new THREE.SphereGeometry(.22,7,5);
+const leafMatsGround=[0x294d2b,0x456337,0x6b7540,0x755a38].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
+const leafInstances=new THREE.InstancedMesh(leafGeo,leafMatsGround[0],420);
+for(let i=0;i<420;i++){
+ const a=rand()*Math.PI*2,r=6+rand()*88,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ grassDummy.position.set(x,heightAt(x,z)+.035,z);grassDummy.rotation.set(rand()*.25,rand()*Math.PI,rand()*.25);
+ const scale=.35+rand()*.85;grassDummy.scale.set(scale,.12*scale,scale*1.5);grassDummy.updateMatrix();leafInstances.setMatrixAt(i,grassDummy.matrix);leafInstances.setColorAt(i,new THREE.Color(leafMatsGround[Math.floor(rand()*leafMatsGround.length)].color));
+}
+leafInstances.instanceMatrix.needsUpdate=true;if(leafInstances.instanceColor)leafInstances.instanceColor.needsUpdate=true;scene.add(leafInstances);
 const mistMat=new THREE.MeshBasicMaterial({color:0xc4d4c0,transparent:true,opacity:.06,depthWrite:false,side:THREE.DoubleSide}),mist=[];
 for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(5.5,.65),mistMat);m.rotation.x=-Math.PI/2;m.position.set(-8+i*3,heightAt(-8+i*3,7)+.35,7+(i%2)*2);scene.add(m);mist.push(m);}
 
