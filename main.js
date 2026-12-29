@@ -141,6 +141,72 @@ const playerLegs = [];
 for (const x of [-0.2, 0.2]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.65, 8), legMat); leg.position.set(x, 0.35, 0); player.add(leg); playerLegs.push(leg); }
 scene.add(player);
 
+// Detailed third-person survivor: layered clothes, face, backpack, arms and boots.
+const shirtMat = new THREE.MeshStandardMaterial({color:0x3f5140,roughness:0.92});
+const vestMat = new THREE.MeshStandardMaterial({color:0x28382c,roughness:0.95});
+const pantsMat = new THREE.MeshStandardMaterial({color:0x343a32,roughness:0.96});
+const bootMat = new THREE.MeshStandardMaterial({color:0x29251f,roughness:0.95});
+const strapMat = new THREE.MeshStandardMaterial({color:0x9a7548,roughness:0.9});
+const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xe8e4d5,roughness:0.55});
+const pupilMat = new THREE.MeshStandardMaterial({color:0x171b17,roughness:0.35});
+const detailMat = new THREE.MeshStandardMaterial({color:0x4a2e22,roughness:0.8});
+const chest = new THREE.Mesh(new THREE.BoxGeometry(0.68,0.62,0.48),shirtMat);
+chest.position.set(0,1.42,0.015); chest.castShadow=true; player.add(chest);
+const vest = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.55,0.505),vestMat);
+vest.position.set(0,1.43,0.025); vest.castShadow=true; player.add(vest);
+const vestPocketGeo = new THREE.BoxGeometry(0.19,0.16,0.035);
+for(const x of [-0.2,0.2]){
+ const pocket=new THREE.Mesh(vestPocketGeo,strapMat);pocket.position.set(x,1.34,0.29);player.add(pocket);
+ const button=new THREE.Mesh(new THREE.SphereGeometry(0.025,8,6),toolSteel);button.position.set(x,1.43,0.315);player.add(button);
+}
+const backpack = new THREE.Group();
+const packBody = new THREE.Mesh(new THREE.BoxGeometry(0.62,0.78,0.32),new THREE.MeshStandardMaterial({color:0x55452d,roughness:1}));
+packBody.position.set(0,1.43,-0.34);packBody.castShadow=true;backpack.add(packBody);
+const packTop = new THREE.Mesh(new THREE.BoxGeometry(0.48,0.18,0.34),new THREE.MeshStandardMaterial({color:0x6b5838,roughness:1}));
+packTop.position.set(0,1.86,-0.34);backpack.add(packTop);
+for(const x of [-0.22,0.22]){
+ const strap=new THREE.Mesh(new THREE.BoxGeometry(0.075,0.62,0.055),strapMat);
+ strap.position.set(x,1.48,0.18);strap.rotation.z=x*0.35;backpack.add(strap);
+ const sidePocket=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.25,0.22),vestMat);
+ sidePocket.position.set(x*2.15,1.36,-0.31);backpack.add(sidePocket);
+}
+player.add(backpack);
+const playerArms=[];
+for(const x of [-0.49,0.49]){
+ const armPivot=new THREE.Group();armPivot.position.set(x,1.62,0);
+ const upper=new THREE.Mesh(new THREE.CapsuleGeometry(0.13,0.36,4,8),shirtMat);
+ upper.position.y=-0.2;upper.castShadow=true;armPivot.add(upper);
+ const forearm=new THREE.Mesh(new THREE.CapsuleGeometry(0.105,0.32,4,8),skinMat);
+ forearm.position.set(0,-0.56,0.025);forearm.castShadow=true;armPivot.add(forearm);
+ const handMesh=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,10),skinMat);
+ handMesh.position.set(0,-0.79,0.045);armPivot.add(handMesh);
+ player.add(armPivot);playerArms.push(armPivot);
+}
+for(let i=0;i<2;i++){
+ const boot=new THREE.Mesh(new THREE.BoxGeometry(0.27,0.2,0.42),bootMat);
+ boot.position.set(i===0?-0.2:0.2,0.12,0.09);boot.castShadow=true;player.add(boot);
+ const sole=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.045,0.43),detailMat);
+ sole.position.set(i===0?-0.2:0.2,0.035,0.09);player.add(sole);
+}
+const faceGroup=new THREE.Group();faceGroup.position.set(0,1.95,0.0);player.add(faceGroup);
+for(const x of [-0.125,0.125]){
+ const eye=new THREE.Mesh(new THREE.SphereGeometry(0.052,12,8),eyeWhiteMat);
+ eye.position.set(x,0.015,0.295);faceGroup.add(eye);
+ const pupil=new THREE.Mesh(new THREE.SphereGeometry(0.026,10,8),pupilMat);
+ pupil.position.set(x,0.012,0.338);faceGroup.add(pupil);
+}
+const nose=new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8),skinMat);
+nose.scale.set(0.75,0.8,0.9);nose.position.set(0,-0.075,0.32);faceGroup.add(nose);
+const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.018,0.018),detailMat);
+mouth.position.set(0,-0.17,0.302);faceGroup.add(mouth);
+const hairFront=new THREE.Mesh(new THREE.SphereGeometry(0.34,14,10,0,Math.PI*2,0,Math.PI*0.42),new THREE.MeshStandardMaterial({color:0x211e19,roughness:0.96}));
+hairFront.position.set(0,0.17,0.035);hairFront.scale.set(1.08,0.82,1.05);faceGroup.add(hairFront);
+const hairTuftGeo=new THREE.ConeGeometry(0.11,0.22,5);
+for(let i=0;i<5;i++){
+ const tuft=new THREE.Mesh(hairTuftGeo,hairFront.material);
+ tuft.position.set((i-2)*0.11,0.27,0.12);tuft.rotation.z=(i-2)*-0.16;faceGroup.add(tuft);
+}
+
 // First-person hands and a simple equipped field axe, parented to the camera.
 const viewModel = new THREE.Group();
 const viewArmMat = new THREE.MeshStandardMaterial({color:0x8f5e43,roughness:0.88});
@@ -236,6 +302,8 @@ function animate(){
   state.jump = Math.max(0, state.jump - dt * 1.7);
   player.position.set(state.x, heightAt(state.x,state.z) + (state.moving?Math.abs(Math.sin(clock.elapsedTime*10))*0.08:0) + Math.sin((1-state.jump)*Math.PI)*Math.max(0,state.jump)*0.5, state.z);
   playerLegs[0].rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.65:0;playerLegs[1].rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.65:0;
+  playerArms[0].rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.42:0;
+  playerArms[1].rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.42:0;
   player.rotation.y = state.yaw + Math.atan2(side, Math.max(0.01,forward));
   if(state.firstPerson){
     const eye=new THREE.Vector3(state.x,heightAt(state.x,state.z)+1.62,state.z);
