@@ -1940,6 +1940,24 @@ flashlightGlow.position.set(0,0,-0.22);
 flashlight.add(flashlightGlow);
 scene.add(playerVisual);
 
+// A small procedural flock circles high above the canopy; lightweight meshes keep it mobile-friendly.
+const canopyFlock = new THREE.Group();
+const flockBirds = [];
+const birdBodyMat = new THREE.MeshStandardMaterial({color:0x26352d,roughness:0.88});
+const birdWingMat = new THREE.MeshStandardMaterial({color:0x35483a,roughness:0.9,side:THREE.DoubleSide});
+for(let i=0;i<7;i++){
+  const bird=new THREE.Group();
+  const body=new THREE.Mesh(new THREE.SphereGeometry(0.075,8,6),birdBodyMat);
+  body.scale.set(0.72,0.62,1.8); bird.add(body);
+  const leftWing=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.018,0.11),birdWingMat);
+  leftWing.position.x=-0.13; leftWing.rotation.z=0.12; bird.add(leftWing);
+  const rightWing=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.018,0.11),birdWingMat);
+  rightWing.position.x=0.13; rightWing.rotation.z=-0.12; bird.add(rightWing);
+  canopyFlock.add(bird);
+  flockBirds.push({bird,leftWing,rightWing,phase:i*0.9,radius:15+(i%3)*3,height:10+(i%4)*1.2,speed:0.055+(i%3)*0.009});
+}
+scene.add(canopyFlock);
+
 const player = { x:0, z:8, yaw:0, pitch:0, speed:0 };
 
 // Dynamic weather: clear skies, tropical rain and a stronger monsoon squall.
@@ -2233,6 +2251,19 @@ function animate(now = 0) {
   const dt = Math.min(lastFrameTime ? (now - lastFrameTime) / 1000 : 1 / 30, 0.05);
   lastFrameTime = now;
   const elapsed = clock.getElapsedTime();
+  // Birds glide in a loose formation and flap gently above the moving player.
+  for(const item of flockBirds){
+    const angle=elapsed*item.speed+item.phase;
+    item.bird.position.set(
+      player.x+Math.cos(angle)*item.radius,
+      terrainHeight(player.x,player.z)+item.height+Math.sin(angle*1.7)*0.45,
+      player.z+Math.sin(angle)*item.radius
+    );
+    item.bird.rotation.y=-angle+Math.PI/2;
+    const flap=Math.sin(elapsed*7.5+item.phase)*0.48;
+    item.leftWing.rotation.z=0.12+flap;
+    item.rightWing.rotation.z=-0.12-flap;
+  }
   shaftUniforms.uTime.value = elapsed;
   dustMaterial.uniforms.uTime.value = elapsed;
   fireflyMaterial.uniforms.uTime.value = elapsed;
