@@ -150,6 +150,7 @@ const strapMat = new THREE.MeshStandardMaterial({color:0x9a7548,roughness:0.9});
 const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xe8e4d5,roughness:0.55});
 const pupilMat = new THREE.MeshStandardMaterial({color:0x171b17,roughness:0.35});
 const detailMat = new THREE.MeshStandardMaterial({color:0x4a2e22,roughness:0.8});
+const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,roughness:0.32});
 const chest = new THREE.Mesh(new THREE.BoxGeometry(0.68,0.62,0.48),shirtMat);
 chest.position.set(0,1.42,0.015); chest.castShadow=true; player.add(chest);
 const vest = new THREE.Mesh(new THREE.BoxGeometry(0.72,0.55,0.505),vestMat);
@@ -207,12 +208,32 @@ for(let i=0;i<5;i++){
  tuft.position.set((i-2)*0.11,0.27,0.12);tuft.rotation.z=(i-2)*-0.16;faceGroup.add(tuft);
 }
 
+// ===== SURVIVAL CAMP · props, firelight, sparks and drifting smoke =====
+const camp=new THREE.Group();camp.position.set(6,heightAt(6,3),3);scene.add(camp);
+const stoneMat=new THREE.MeshStandardMaterial({color:0x57594d,roughness:1}),logMat=new THREE.MeshStandardMaterial({color:0x4a3020,roughness:1});
+for(let i=0;i<11;i++){const a=i/11*Math.PI*2;const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.28+rand()*.12,1),stoneMat);stone.position.set(Math.cos(a)*.9,.16,Math.sin(a)*.9);stone.scale.set(1,.7,.9);stone.castShadow=true;camp.add(stone);}
+for(let i=0;i<4;i++){const log=new THREE.Mesh(new THREE.CylinderGeometry(.095,.12,1.15,9),logMat);log.rotation.z=Math.PI/2;log.rotation.y=i*Math.PI/2;log.position.set(0,.22,i%2?.22:-.22);log.castShadow=true;camp.add(log);}
+const flameMatA=new THREE.MeshStandardMaterial({color:0xff9a27,emissive:0xff4a08,emissiveIntensity:2.8}),flameMatB=new THREE.MeshStandardMaterial({color:0xffe08a,emissive:0xff9a21,emissiveIntensity:3.2}),flames=[];
+for(let i=0;i<7;i++){const flame=new THREE.Mesh(new THREE.ConeGeometry(.16+rand()*.1,.7+rand()*.55,7),i%2?flameMatA:flameMatB);flame.position.set((rand()-.5)*.42,.55+rand()*.12,(rand()-.5)*.42);camp.add(flame);flames.push(flame);}
+const fireLight=new THREE.PointLight(0xff7a2b,2.8,13,2);fireLight.position.set(0,1.1,0);camp.add(fireLight);
+const emberCount=34,emberPositions=new Float32Array(emberCount*3),emberPhases=[];
+for(let i=0;i<emberCount;i++){emberPositions[i*3]=(rand()-.5)*.7;emberPositions[i*3+1]=rand()*2.2;emberPositions[i*3+2]=(rand()-.5)*.7;emberPhases.push(rand()*6.28);}
+const emberGeo=new THREE.BufferGeometry();emberGeo.setAttribute("position",new THREE.BufferAttribute(emberPositions,3));camp.add(new THREE.Points(emberGeo,new THREE.PointsMaterial({color:0xffb34f,size:.075,transparent:true,opacity:.9,depthWrite:false})));
+const smokePositions=new Float32Array(22*3),smokePhases=[];
+for(let i=0;i<22;i++){smokePositions[i*3]=(rand()-.5)*.22;smokePositions[i*3+1]=rand()*3;smokePositions[i*3+2]=(rand()-.5)*.22;smokePhases.push(rand()*6.28);}
+const smokeGeo=new THREE.BufferGeometry();smokeGeo.setAttribute("position",new THREE.BufferAttribute(smokePositions,3));camp.add(new THREE.Points(smokeGeo,new THREE.PointsMaterial({color:0xb7b9aa,size:.2,transparent:true,opacity:.22,depthWrite:false})));
+const shelter=new THREE.Group();shelter.position.set(-3,0,1.5);camp.add(shelter);const poleMat=new THREE.MeshStandardMaterial({color:0x5b4029,roughness:1});
+for(const x of [-1.25,1.25]){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,1.9,7),poleMat);pole.position.set(x,.95,0);shelter.add(pole);}
+const tarp=new THREE.Mesh(new THREE.BoxGeometry(2.9,.08,1.9),new THREE.MeshStandardMaterial({color:0x77714e,roughness:1,side:THREE.DoubleSide}));tarp.position.set(0,1.85,0);tarp.rotation.z=-.16;tarp.castShadow=true;shelter.add(tarp);
+for(let i=0;i<5;i++){const wood=new THREE.Mesh(new THREE.CylinderGeometry(.09,.1,.85,7),logMat);wood.rotation.z=Math.PI/2;wood.position.set(2.1,.12+i*.12,-.5);camp.add(wood);}
+const mistMat=new THREE.MeshBasicMaterial({color:0xc4d4c0,transparent:true,opacity:.06,depthWrite:false,side:THREE.DoubleSide}),mist=[];
+for(let i=0;i<5;i++){const m=new THREE.Mesh(new THREE.PlaneGeometry(5.5,.65),mistMat);m.rotation.x=-Math.PI/2;m.position.set(-8+i*3,heightAt(-8+i*3,7)+.35,7+(i%2)*2);scene.add(m);mist.push(m);}
+
 // First-person hands and a simple equipped field axe, parented to the camera.
 const viewModel = new THREE.Group();
 const viewArmMat = new THREE.MeshStandardMaterial({color:0x8f5e43,roughness:0.88});
 const sleeveMat = new THREE.MeshStandardMaterial({color:0x4b5540,roughness:0.95});
 const toolWood = new THREE.MeshStandardMaterial({color:0x68452c,roughness:0.9});
-const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,roughness:0.32});
 function makeViewArm(x,rotation){
   const arm=new THREE.Group();
   const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.26,3,7),sleeveMat);
@@ -319,6 +340,16 @@ function animate(){
     camera.position.lerp(target, 1 - Math.exp(-4*dt));
     camera.lookAt(state.x, heightAt(state.x,state.z)+1.1, state.z);
   }
+  // Living campsite VFX: flame flicker, rising embers, smoke and drifting mist.
+  const t=clock.elapsedTime;
+  flames.forEach((flame,i)=>{flame.scale.y=.78+Math.sin(t*8+i*1.7)*.24;flame.rotation.z=Math.sin(t*4+i)*.18;});
+  fireLight.intensity=2.35+Math.sin(t*13)*.48+Math.sin(t*21)*.22;
+  const ep=emberGeo.attributes.position;
+  for(let i=0;i<emberCount;i++){ep.setY(i,(ep.getY(i)+dt*(.55+(i%5)*.12))%2.5);ep.setX(i,Math.sin(t*1.7+emberPhases[i])*.38);}ep.needsUpdate=true;
+  const sp=smokeGeo.attributes.position;
+  for(let i=0;i<22;i++){sp.setY(i,(sp.getY(i)+dt*.34)%3.2);sp.setX(i,Math.sin(t*.7+smokePhases[i])*.32);}sp.needsUpdate=true;
+  mist.forEach((m,i)=>{m.position.x+=Math.sin(t*.18+i)*dt*.12;m.material.opacity=.045+Math.sin(t*.6+i)*.018;});
+  if(!state.moving){chest.scale.y=1+Math.sin(t*1.7)*.012;faceGroup.rotation.y=Math.sin(t*.42)*.035;}
   water.position.y = 0.18 + Math.sin(clock.elapsedTime*1.5)*0.035;
   const waterPos=waterGeometry.attributes.position;
   for(let i=0;i<waterPos.count;i++){const x=waterPos.getX(i),z=waterPos.getY(i);waterPos.setZ(i,Math.sin(x*0.75+clock.elapsedTime*1.8)*0.09+Math.cos(z*1.1+clock.elapsedTime*1.25)*0.055);}
