@@ -137,3 +137,151 @@
 #weatherButton{width:68px!important;border-radius:28px!important;font-size:7px!important;letter-spacing:.35px!important}
 #weatherButton.active{background:#557f91d9;border-color:#c4e5ec;box-shadow:0 0 14px #80b9ca66}
 @media (max-width:700px){.actions{gap:6px}.actions button{width:48px;height:48px}#weatherButton{width:62px!important}}
+
+
+/* ===== WILDLAND VISUAL UPGRADE · responsive cinematic HUD ===== */
+:root{
+  --hud-glass:rgba(8,20,13,.62);
+  --hud-line:rgba(205,230,178,.34);
+  --hud-text:#f1f4e7;
+  --hud-muted:rgba(226,235,213,.72);
+  --hud-accent:#c0dc91;
+}
+html,body{
+  overscroll-behavior:none;
+  -webkit-tap-highlight-color:transparent;
+}
+#scene{
+  isolation:isolate;
+  background:
+    radial-gradient(ellipse at 50% 48%,rgba(67,103,62,.12),transparent 68%),
+    #101b13;
+}
+#scene canvas{
+  position:relative;
+  z-index:0;
+  outline:none;
+}
+.topbar{
+  z-index:4;
+  padding-top:max(16px,env(safe-area-inset-top));
+  padding-left:max(18px,env(safe-area-inset-left));
+  padding-right:max(18px,env(safe-area-inset-right));
+}
+.brand{
+  text-shadow:0 2px 12px rgba(0,0,0,.55);
+}
+.status{
+  padding:7px 10px;
+  border:1px solid rgba(207,226,185,.2);
+  border-radius:30px;
+  background:rgba(8,18,12,.36);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+.status-dot{animation:statusPulse 2.4s ease-in-out infinite}
+@keyframes statusPulse{
+  0%,100%{opacity:.7;box-shadow:0 0 5px #9cce75}
+  50%{opacity:1;box-shadow:0 0 14px #b8e68b}
+}
+.mission{
+  z-index:2;
+  filter:drop-shadow(0 5px 15px rgba(0,0,0,.22));
+}
+.mission h1{
+  text-shadow:0 3px 20px rgba(0,0,0,.45);
+}
+.mission h1 em{
+  text-shadow:0 0 22px rgba(184,210,139,.18);
+}
+.vitals{
+  z-index:4;
+  padding:10px 11px;
+  border:1px solid rgba(205,230,178,.22);
+  border-radius:11px;
+  background:linear-gradient(135deg,rgba(8,20,13,.72),rgba(17,35,22,.48));
+  box-shadow:0 7px 24px rgba(0,0,0,.2);
+  backdrop-filter:blur(9px);
+  -webkit-backdrop-filter:blur(9px);
+}
+.vital span{color:var(--hud-muted)}
+.bar{
+  box-shadow:inset 0 1px 2px rgba(0,0,0,.5);
+}
+.bar i{box-shadow:0 0 8px currentColor}
+.map-panel{z-index:4}
+.hint{
+  z-index:5;
+  padding:7px 12px;
+  border:1px solid rgba(218,235,198,.16);
+  border-radius:20px;
+  background:rgba(7,17,11,.46);
+  backdrop-filter:blur(6px);
+  -webkit-backdrop-filter:blur(6px);
+}
+.joystick{
+  z-index:6;
+  border-color:rgba(218,237,195,.48);
+  background:radial-gradient(circle,rgba(36,58,39,.55),rgba(10,23,15,.58));
+  box-shadow:0 8px 25px rgba(0,0,0,.24),inset 0 0 18px rgba(196,222,164,.06);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+.stick{
+  background:radial-gradient(circle at 35% 28%,rgba(235,247,211,.96),rgba(154,190,119,.78) 65%,rgba(90,126,72,.8));
+  box-shadow:0 3px 14px rgba(0,0,0,.35),0 0 12px rgba(184,210,139,.2);
+}
+.actions{
+  z-index:6;
+  align-items:center;
+}
+.actions button{
+  border-color:rgba(220,236,198,.55);
+  background:linear-gradient(145deg,rgba(39,59,42,.88),rgba(9,22,14,.78));
+  box-shadow:0 6px 18px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.08);
+  transition:transform .14s ease,background .14s ease,border-color .14s ease,box-shadow .14s ease;
+  -webkit-backdrop-filter:blur(9px);
+}
+.actions button:active{
+  transform:scale(.94);
+  box-shadow:0 2px 8px rgba(0,0,0,.25),0 0 16px rgba(177,211,132,.18);
+}
+.crosshair{z-index:3}
+.loading{
+  z-index:10;
+  padding:12px 17px;
+  border:1px solid rgba(208,231,184,.25);
+  border-radius:30px;
+  background:rgba(6,17,10,.72);
+  box-shadow:0 8px 30px rgba(0,0,0,.28);
+  backdrop-filter:blur(8px);
+  -webkit-backdrop-filter:blur(8px);
+}
+.rotate-overlay{
+  z-index:30;
+  padding-top:max(28px,env(safe-area-inset-top));
+  padding-bottom:max(28px,env(safe-area-inset-bottom));
+}
+.rotate-overlay strong{
+  color:var(--hud-accent);
+  letter-spacing:2.5px;
+  text-shadow:0 0 18px rgba(177,211,132,.2);
+}
+.rotate-overlay button{
+  box-shadow:0 5px 22px rgba(153,194,109,.2);
+  transition:transform .15s ease,filter .15s ease;
+}
+.rotate-overlay button:active{transform:scale(.97);filter:brightness(.94)}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{
+    animation-duration:.01ms!important;
+    animation-iteration-count:1!important;
+    scroll-behavior:auto!important;
+    transition-duration:.01ms!important;
+  }
+}
+@media (orientation:landscape) and (max-height:420px){
+  .vitals{padding:7px 9px}
+  .status{padding:5px 8px}
+  .hint{bottom:8px}
+}
