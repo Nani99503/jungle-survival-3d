@@ -57,7 +57,15 @@ for (let i = 0; i < pos.count; i++) {
 }
 groundGeo.setAttribute("color",new THREE.Float32BufferAttribute(groundColors,3));
 groundGeo.computeVertexNormals();
-const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors:true, roughness: 1 }));
+// Procedural soil texture with mottled earth, tiny stones and damp variation.
+function makeSoilTexture(){
+ const c=document.createElement("canvas");c.width=c.height=512;const g=c.getContext("2d");
+ g.fillStyle="#554b35";g.fillRect(0,0,512,512);let n=24680;const rnd=()=>{n=(n*16807)%2147483647;return(n-1)/2147483646;};
+ for(let i=0;i<18000;i++){const x=rnd()*512,y=rnd()*512,r=.4+rnd()*3.8,v=Math.floor(55+rnd()*85);g.fillStyle=rnd()>.52?"rgba("+(v+12)+","+(v+5)+","+(v-10)+","+(.12+rnd()*.24)+")":"rgba(20,25,15,"+(.08+rnd()*.2)+")";g.beginPath();g.ellipse(x,y,r*1.8,r,rnd()*Math.PI,0,Math.PI*2);g.fill();}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,8);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+}
+const soilTexture=makeSoilTexture();
+const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, vertexColors:true, roughness: 1 }));
 ground.receiveShadow = true; scene.add(ground);
 
 const waterGeometry = new THREE.PlaneGeometry(22, 13, 48, 32);
@@ -66,7 +74,16 @@ water.rotation.x = -Math.PI / 2; water.position.set(10, 0.15, -35); scene.add(wa
 
 const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.5, 14, 3);
 const leafGeo = new THREE.IcosahedronGeometry(1, 2);
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x60432b, roughness: 1 });
+// Procedural vertical bark grain shared by trunks.
+function makeBarkTexture(){
+ const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");g.fillStyle="#493321";g.fillRect(0,0,256,512);
+ let q=9137;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
+ for(let i=0;i<95;i++){const x=rnd()*256,w=1+rnd()*7;g.fillStyle=["#65472d","#755235","#38291f","#8a633d"][Math.floor(rnd()*4)];g.globalAlpha=.18+rnd()*.38;g.fillRect(x,0,w,512);}g.globalAlpha=1;
+ for(let i=0;i<240;i++){g.strokeStyle="rgba(24,18,12,.24)";g.lineWidth=.5+rnd()*1.5;const x=rnd()*256;g.beginPath();g.moveTo(x,rnd()*512);g.lineTo(x+(rnd()-.5)*9,rnd()*512);g.stroke();}
+ const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
+}
+const barkTexture=makeBarkTexture();
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, roughness: 1 });
 const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
 let seed = 92741;
 function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -102,7 +119,7 @@ for (let i = 0; i < 145; i++) {
 }
 for (let i = 0; i < 90; i++) {
   const a = rand() * Math.PI * 2, r = 8 + rand() * 92;
-  const rock = new THREE.Mesh(new THREE.IcosahedronGeometry(0.35 + rand() * 0.8, 1), new THREE.MeshStandardMaterial({ color: 0x777b68, roughness: 1 }));
+  const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.35 + rand() * 0.8, 2), new THREE.MeshStandardMaterial({ color: 0x777b68, roughness: 1 }));
   const x=Math.cos(a)*r,z=Math.sin(a)*r;
   rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=true; rock.receiveShadow=true; scene.add(rock);
 }
@@ -146,6 +163,25 @@ grass.instanceMatrix.needsUpdate = true;
 if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 grass.receiveShadow = true;
 scene.add(grass);
+
+
+// Broad fern rosettes with tapered fronds; instancing keeps draw calls low.
+const fernGeo=new THREE.BufferGeometry(),fernV=[],fernI=[];
+for(let f=0;f<7;f++){const a=f*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),b=f*5;fernV.push(0,0,0,dx*.13,.16,dz*.13,dx*.28,.38,dz*.28,dx*.38,.62,dz*.38,dx*.32,.82,dz*.32);fernI.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
+fernGeo.setAttribute("position",new THREE.Float32BufferAttribute(fernV,3));fernGeo.setIndex(fernI);fernGeo.computeVertexNormals();
+const fernLeafMat=new THREE.MeshStandardMaterial({color:0x568344,roughness:.92,side:THREE.DoubleSide});
+const fernCountDense=230,fernDense=new THREE.InstancedMesh(fernGeo,fernLeafMat,fernCountDense);
+for(let i=0;i<fernCountDense;i++){const a=rand()*Math.PI*2,r=5+rand()*86,x=Math.cos(a)*r,z=Math.sin(a)*r;grassDummy.position.set(x,heightAt(x,z)+.02,z);grassDummy.rotation.set((rand()-.5)*.18,rand()*Math.PI*2,0);const sc=.55+rand()*1.05;grassDummy.scale.set(sc,sc,sc);grassDummy.updateMatrix();fernDense.setMatrixAt(i,grassDummy.matrix);fernDense.setColorAt(i,new THREE.Color().setHSL(.25+rand()*.07,.42+rand()*.2,.27+rand()*.18));}
+fernDense.instanceMatrix.needsUpdate=true;if(fernDense.instanceColor)fernDense.instanceColor.needsUpdate=true;fernDense.castShadow=true;scene.add(fernDense);
+
+// Irregular damp-soil patches and shallow puddles.
+const mudMat=new THREE.MeshStandardMaterial({color:0x302b20,roughness:.96,transparent:true,opacity:.78});
+const puddleMat=new THREE.MeshStandardMaterial({color:0x344d48,roughness:.16,metalness:.12,transparent:true,opacity:.72});
+for(let i=0;i<95;i++){const a=rand()*Math.PI*2,r=5+rand()*88,x=Math.cos(a)*r,z=Math.sin(a)*r,wet=i%4===0;const patch=new THREE.Mesh(new THREE.CircleGeometry(.5+rand()*1.7,12),wet?puddleMat:mudMat);patch.rotation.x=-Math.PI/2;patch.rotation.z=rand()*Math.PI;patch.scale.set(1.2+rand()*1.8,.55+rand()*.9,1);patch.position.set(x,heightAt(x,z)+.025,z);patch.receiveShadow=true;scene.add(patch);}
+
+// Soft translucent canopy light shafts.
+const sunRays=[];
+for(let i=0;i<6;i++){const ray=new THREE.Mesh(new THREE.CylinderGeometry(.12,2.8,24,12,1,true),new THREE.MeshBasicMaterial({color:0xffe6b2,transparent:true,opacity:.03,depthWrite:false,blending:THREE.AdditiveBlending,side:THREE.DoubleSide}));ray.position.set(-18+i*7,13,-15-i*3);ray.rotation.z=-.42+(i%3)*.12;ray.rotation.x=.16;scene.add(ray);sunRays.push(ray);}
 
 // Scattered low ferns to break up the repeated grass silhouette.
 const fernMaterial = new THREE.MeshStandardMaterial({ color: 0x315e35, roughness: 1, side: THREE.DoubleSide });
@@ -492,6 +528,7 @@ function animate(){
   const sp=smokeGeo.attributes.position;
   for(let i=0;i<22;i++){sp.setY(i,(sp.getY(i)+dt*.34)%3.2);sp.setX(i,Math.sin(t*.7+smokePhases[i])*.32);}sp.needsUpdate=true;
   mist.forEach((m,i)=>{m.position.x+=Math.sin(t*.18+i)*dt*.12;m.material.opacity=.045+Math.sin(t*.6+i)*.018;});
+  sunRays.forEach((ray,i)=>{ray.material.opacity=.022+.012*Math.sin(t*.35+i*1.7);ray.rotation.y=Math.sin(t*.12+i)*.08;});
   if(!state.moving){chest.scale.y=1+Math.sin(t*1.7)*.012;faceGroup.rotation.y=Math.sin(t*.42)*.035;}
   water.position.y = 0.18 + Math.sin(clock.elapsedTime*1.5)*0.035;
   const waterPos=waterGeometry.attributes.position;
