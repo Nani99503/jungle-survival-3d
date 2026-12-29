@@ -21,7 +21,7 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
 renderer.shadowMap.autoUpdate = true;
 renderer.setClearColor(0x9db8a0, 1);
 renderer.info.autoReset = true;
-renderer.shadowMap.enabled = false; // Keep the real-time jungle responsive on mid-range phones and laptops.
+renderer.shadowMap.enabled = true; // High-quality directional shadows for the desktop graphics preset.
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -32,7 +32,7 @@ const hemi = new THREE.HemisphereLight(0xc9e4f3, 0x27351f, 1.05);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe6c2, 2.65);
 sun.position.set(-35, 55, 25);
-sun.castShadow = false;
+sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
 sun.shadow.bias = -0.00008;
 sun.shadow.normalBias = 0.018;
@@ -98,8 +98,8 @@ for(let i=0;i<18;i++){
 }
 function randSafe(i){return ((i*37+13)%97)/97;}
 
-const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.5, 14, 3);
-const leafGeo = new THREE.SphereGeometry(1, 24, 18);
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.48, 4.6, 28, 10);
+const leafGeo = new THREE.SphereGeometry(1, 48, 32);
 // Procedural vertical bark grain shared by trunks.
 function makeBarkTexture(){
  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");g.fillStyle="#493321";g.fillRect(0,0,256,512);
@@ -177,17 +177,37 @@ for (let i = 0; i < 82; i++) {
   if (Math.abs(x - 10) < 13 && Math.abs(z + 35) < 9) continue;
   const y = heightAt(x,z);
   const tree = new THREE.Group();
-  const trunk = new THREE.Mesh(trunkGeo, trunkMat); trunk.position.y = 1.75; trunk.castShadow = false; tree.add(trunk);
-  // Keep tree geometry lightweight: the old bark/branch loops created thousands of draw calls.
-  // A compact layered canopy preserves the forest silhouette without stalling input.
-  for (let cluster = 0; cluster < 5; cluster++) {
+  const trunk = new THREE.Mesh(trunkGeo, trunkMat);
+  trunk.position.y = 2.3; trunk.castShadow = true; trunk.receiveShadow = true; tree.add(trunk);
+  // Buttress roots flare into the forest floor instead of ending as a simple cylinder.
+  for (let rootIndex = 0; rootIndex < 5; rootIndex++) {
+    const angle = rootIndex * Math.PI * 2 / 5 + rand() * 0.35;
+    const root = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.23, 1.55, 12, 3), trunkMat);
+    root.position.set(Math.cos(angle) * 0.48, 0.48, Math.sin(angle) * 0.48);
+    root.rotation.z = Math.cos(angle) * 0.48;
+    root.rotation.x = -Math.sin(angle) * 0.48;
+    root.castShadow = true; root.receiveShadow = true; tree.add(root);
+  }
+  // Tapered limbs create a branching silhouette beneath the canopy.
+  for (let branchIndex = 0; branchIndex < 7; branchIndex++) {
+    const angle = branchIndex * 2.399;
+    const start = new THREE.Vector3(Math.cos(angle) * 0.08, 2.25 + (branchIndex % 3) * 0.48, Math.sin(angle) * 0.08);
+    const end = new THREE.Vector3(Math.cos(angle) * (1.15 + rand() * 0.45), 3.35 + (branchIndex % 3) * 0.48, Math.sin(angle) * (1.15 + rand() * 0.45));
+    const delta = new THREE.Vector3().subVectors(end, start);
+    const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.16, delta.length(), 10, 2), trunkMat);
+    branch.position.copy(start).add(end).multiplyScalar(0.5);
+    branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
+    branch.castShadow = true; branch.receiveShadow = true; tree.add(branch);
+  }
+  // Higher tessellation and overlapping irregular crown volumes soften the old low-poly silhouette.
+  for (let cluster = 0; cluster < 9; cluster++) {
     const crown = new THREE.Mesh(leafGeo, leafMats[Math.floor(rand() * leafMats.length)]);
     const angle = cluster * 2.399;
-    const ring = cluster === 0 ? 0 : 0.92 + rand() * 0.38;
-    crown.position.set(Math.cos(angle) * ring, 3.05 + (cluster % 3) * 0.92, Math.sin(angle) * ring);
-    crown.scale.set(1.35 + rand() * 0.38, 1.05 + rand() * 0.32, 1.25 + rand() * 0.42);
-    crown.rotation.y = rand() * Math.PI * 2;
-    crown.castShadow = false; crown.receiveShadow = false; tree.add(crown);
+    const ring = cluster === 0 ? 0 : 0.78 + rand() * 0.72;
+    crown.position.set(Math.cos(angle) * ring, 3.25 + (cluster % 4) * 0.68, Math.sin(angle) * ring);
+    crown.scale.set(1.05 + rand() * 0.62, 0.82 + rand() * 0.5, 1.05 + rand() * 0.62);
+    crown.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
+    crown.castShadow = true; crown.receiveShadow = true; tree.add(crown);
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
