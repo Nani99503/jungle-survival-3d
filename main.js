@@ -366,30 +366,30 @@ survivorLoader.load(
       }
     });
     survivorAssetRoot.add(model);
-    // A detailed GLB must remain visible even when it has no embedded animation.
-    // Hide the primitive placeholder as soon as the real model has loaded.
-    player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
-    survivorAssetRoot.visible = true;
-    if (gltf.animations && gltf.animations.length) {
+    const clips = gltf.animations || [];
+    const choose = (terms) => clips.find(c => terms.some(t => c.name.toLowerCase().includes(t)));
+    const walk = choose(["walk","walking","locomotion"]);
+    const run = choose(["run","sprint","jog"]);
+    const idle = choose(["idle","stand","breath"]);
+    // A static GLB has no locomotion. Keep the animated procedural rig visible instead.
+    if (walk || run) {
+      player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
+      survivorAssetRoot.visible = true;
       survivorMixer = new THREE.AnimationMixer(model);
-      const clips = gltf.animations;
-      const choose = (terms) => clips.find(c => terms.some(t => c.name.toLowerCase().includes(t)));
-      const idle = choose(["idle","stand","breath"]) || clips[0];
-      const walk = choose(["walk","walking","run"]);
-      const run = choose(["run","sprint","jog"]) || walk;
+      survivorActions = { idle: survivorMixer.clipAction(idle || walk || run) };
+      survivorActions.walk = survivorMixer.clipAction(walk || run);
+      survivorActions.run = survivorMixer.clipAction(run || walk);
       const jump = choose(["jump","leap"]);
-      survivorActions = { idle: survivorMixer.clipAction(idle) };
-      if (walk) survivorActions.walk = survivorMixer.clipAction(walk);
-      if (run) survivorActions.run = survivorMixer.clipAction(run);
       if (jump) survivorActions.jump = survivorMixer.clipAction(jump);
       activeSurvivorAction = survivorActions.idle;
       activeSurvivorAction.play();
       survivorModelReady = true;
-      if (hint) hint.textContent = "DETAILED ANIMATED SURVIVOR LOADED · DRAG TO LOOK · PAD TO MOVE";
+      if (hint) hint.textContent = "ANIMATED SURVIVOR LOADED · DRAG TO LOOK · PAD TO MOVE";
     } else {
-      // Keep the detailed static model visible; procedural player motion still works.
-      survivorModelReady = true;
-      if (hint) hint.textContent = "DETAILED SURVIVOR LOADED · PROCEDURAL MOVEMENT ENABLED";
+      survivorAssetRoot.visible = false;
+      player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = true; });
+      survivorModelReady = false;
+      if (hint) hint.textContent = "PROCEDURAL WALK CYCLE ENABLED · DRAG TO LOOK · PAD TO MOVE";
     }
   },
   undefined,
@@ -540,10 +540,23 @@ function animate(){
   state.x += (Math.sin(state.yaw) * forward + Math.cos(state.yaw) * side) * speed * dt;
   state.z += (Math.cos(state.yaw) * forward - Math.sin(state.yaw) * side) * speed * dt;
   state.jump = Math.max(0, state.jump - dt * 1.7);
-  player.position.set(state.x, heightAt(state.x,state.z) + (state.moving?Math.abs(Math.sin(clock.elapsedTime*10))*0.08:0) + Math.sin((1-state.jump)*Math.PI)*Math.max(0,state.jump)*0.5, state.z);
-  playerLegs[0].rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.65:0;playerLegs[1].rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.65:0;
-  playerArms[0].rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.42:0;
-  playerArms[1].rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.42:0;
+  const gaitRate=state.running?13.2:9.2,gaitPhase=clock.elapsedTime*gaitRate;
+  const gaitAmount=state.moving?(state.running?1:.78):0;
+  const stride=Math.sin(gaitPhase),lift=Math.max(0,Math.cos(gaitPhase));
+  const oppositeLift=Math.max(0,Math.cos(gaitPhase+Math.PI));
+  const bob=state.moving?Math.abs(stride)*(state.running?.105:.065):0;
+  player.position.set(state.x,heightAt(state.x,state.z)+bob+Math.sin((1-state.jump)*Math.PI)*Math.max(0,state.jump)*.5,state.z);
+  playerLegs[0].rotation.x=stride*.62*gaitAmount;
+  playerLegs[1].rotation.x=-stride*.62*gaitAmount;
+  playerLegs[0].position.y=.35+lift*.055*gaitAmount;
+  playerLegs[1].position.y=.35+oppositeLift*.055*gaitAmount;
+  playerArms[0].rotation.x=-stride*.48*gaitAmount;
+  playerArms[1].rotation.x=stride*.48*gaitAmount;
+  playerArms[0].rotation.z=state.moving?-.035:0;
+  playerArms[1].rotation.z=state.moving?.035:0;
+  chest.rotation.x=state.moving?.025+Math.sin(gaitPhase*2)*.018:0;
+  backpack.rotation.x=state.moving?Math.sin(gaitPhase*2)*.025:0;
+  faceGroup.rotation.y=state.moving?Math.sin(gaitPhase*.5)*.025:0;
   player.rotation.y = state.yaw + Math.atan2(side, Math.max(0.01,forward));
   if (survivorMixer) {
     const desired = state.jump > 0.72 && survivorActions.jump ? survivorActions.jump : state.moving ? (state.running ? survivorActions.run : survivorActions.walk) : survivorActions.idle;
