@@ -266,6 +266,11 @@ const waterGeometry = new THREE.PlaneGeometry(22, 13, 112, 72);
 // Darker river colour and high-resolution planar reflections give the water more visual depth.
 const water = new Reflector(waterGeometry, { clipBias:0.0015, textureWidth:1024, textureHeight:1024, color:0x456e70 });
 water.material.uniforms.color.value.setHex(0x456e70);
+// Let the riverbed and submerged stones show through the reflective surface.
+water.material.transparent=true;
+water.material.opacity=0.76;
+water.material.depthWrite=false;
+water.material.needsUpdate=true;
 water.rotation.x=-Math.PI/2;water.position.set(10,0.18,-35);water.receiveShadow=true;scene.add(water);
 // Subtle depth bed beneath the reflective surface: darker toward the channel centre.
 const riverBedGeo=new THREE.PlaneGeometry(22,13,32,20);
