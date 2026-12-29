@@ -100,7 +100,31 @@ function makeBarkTexture(){
 }
 const barkTexture=makeBarkTexture();
 const trunkMat = new THREE.MeshStandardMaterial({ color: 0xffffff, map:barkTexture, roughness: 1 });
+// Shared GLSL foliage wind: vertex-level movement keeps thousands of leaves and grass blades alive.
+const foliageWindUniforms = { uFoliageTime: { value: 0 } };
+function addFoliageWind(material, strength = 0.12, frequency = 1.0) {
+  material.onBeforeCompile = (shader) => {
+    shader.uniforms.uFoliageTime = foliageWindUniforms.uFoliageTime;
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <common>",
+      `#include <common>
+       uniform float uFoliageTime;`
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `#include <begin_vertex>
+       float foliageHeight = max(position.y, 0.0);
+       float foliageWave = sin((position.x * 1.7 + position.z * 1.25) * ${frequency.toFixed(2)} + uFoliageTime * 1.35);
+       float foliageGust = sin(uFoliageTime * 0.47 + position.x * 0.22) * 0.45;
+       transformed.x += (foliageWave * 0.72 + foliageGust) * foliageHeight * ${strength.toFixed(3)};
+       transformed.z += cos(position.x * 1.4 + position.z * 1.8 + uFoliageTime) * foliageHeight * ${(strength * 0.42).toFixed(3)};`
+    );
+  };
+  material.customProgramCacheKey = () => "jungle-foliage-wind-v1-" + strength + "-" + frequency;
+  return material;
+}
 const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.95 }));
+leafMats.forEach((material) => addFoliageWind(material, 0.16, 0.82));
 let seed = 92741;
 function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 const animatedTrees = [];
@@ -149,6 +173,7 @@ grassGeometry.setAttribute("position",new THREE.Float32BufferAttribute(bladePosi
 grassGeometry.setIndex(bladeIndices);
 grassGeometry.computeVertexNormals();
 const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x9bb66a, roughness: 1, side: THREE.DoubleSide });
+addFoliageWind(grassMaterial, 0.24, 1.15);
 const grassCount = 3000;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
@@ -177,6 +202,7 @@ const fernGeo=new THREE.BufferGeometry(),fernV=[],fernI=[];
 for(let f=0;f<7;f++){const a=f*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),b=f*5;fernV.push(0,0,0,dx*.13,.16,dz*.13,dx*.28,.38,dz*.28,dx*.38,.62,dz*.38,dx*.32,.82,dz*.32);fernI.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
 fernGeo.setAttribute("position",new THREE.Float32BufferAttribute(fernV,3));fernGeo.setIndex(fernI);fernGeo.computeVertexNormals();
 const fernLeafMat=new THREE.MeshStandardMaterial({color:0x568344,roughness:.92,side:THREE.DoubleSide});
+addFoliageWind(fernLeafMat, 0.2, 0.95);
 const fernCountDense=230,fernDense=new THREE.InstancedMesh(fernGeo,fernLeafMat,fernCountDense);
 for(let i=0;i<fernCountDense;i++){const a=rand()*Math.PI*2,r=5+rand()*86,x=Math.cos(a)*r,z=Math.sin(a)*r;grassDummy.position.set(x,heightAt(x,z)+.02,z);grassDummy.rotation.set((rand()-.5)*.18,rand()*Math.PI*2,0);const sc=.55+rand()*1.05;grassDummy.scale.set(sc,sc,sc);grassDummy.updateMatrix();fernDense.setMatrixAt(i,grassDummy.matrix);fernDense.setColorAt(i,new THREE.Color().setHSL(.25+rand()*.07,.42+rand()*.2,.27+rand()*.18));}
 fernDense.instanceMatrix.needsUpdate=true;if(fernDense.instanceColor)fernDense.instanceColor.needsUpdate=true;fernDense.castShadow=false;scene.add(fernDense);
@@ -192,6 +218,7 @@ for(let i=0;i<6;i++){const ray=new THREE.Mesh(new THREE.CylinderGeometry(.12,2.8
 
 // Scattered low ferns to break up the repeated grass silhouette.
 const fernMaterial = new THREE.MeshStandardMaterial({ color: 0x315e35, roughness: 1, side: THREE.DoubleSide });
+addFoliageWind(fernMaterial, 0.18, 0.9);
 const fernGeometry = new THREE.PlaneGeometry(0.18, 1.1);
 const fernCount = 170;
 const fernInstances = new THREE.InstancedMesh(fernGeometry, fernMaterial, fernCount);
@@ -596,6 +623,7 @@ function animate(){
   }
   // Living campsite VFX: flame flicker, rising embers, smoke and drifting mist.
   const t=clock.elapsedTime;
+  foliageWindUniforms.uFoliageTime.value = t;
   flames.forEach((flame,i)=>{flame.scale.y=.78+Math.sin(t*8+i*1.7)*.24;flame.rotation.z=Math.sin(t*4+i)*.18;});
   fireLight.intensity=2.35+Math.sin(t*13)*.48+Math.sin(t*21)*.22;
   const ep=emberGeo.attributes.position;
