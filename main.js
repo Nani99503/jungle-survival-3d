@@ -136,6 +136,8 @@ mount.appendChild(renderer.domElement);
 // pmndrs post-processing: restrained bloom and vignette for a cinematic image.
 // Mobile uses reduced effect resolution and no MSAA to keep GPU cost controlled.
 let composer = null;
+let weatherHueSaturation = null;
+let weatherBrightnessContrast = null;
 try {
   const bloomEffect = new BloomEffect({
     intensity: isMobileDevice ? 0.42 : 0.58,
@@ -146,15 +148,15 @@ try {
   });
   const vignetteEffect = new VignetteEffect({ offset: 0.32, darkness: 0.22 });
   // Natural jungle grade: gently richer foliage, restrained saturation and contrast.
-  const colourGrade = new HueSaturationEffect({ hue: 0, saturation: 0.075 });
-  const contrastGrade = new BrightnessContrastEffect({ brightness: 0.015, contrast: 0.055 });
+  weatherHueSaturation = new HueSaturationEffect({ hue: 0, saturation: 0.075 });
+  weatherBrightnessContrast = new BrightnessContrastEffect({ brightness: 0.015, contrast: 0.055 });
   const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   composer = new EffectComposer(renderer, {
     multisampling: isMobileDevice ? 0 : Math.min(2, renderer.capabilities.maxSamples)
   });
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new EffectPass(camera, bloomEffect, vignetteEffect));
-  composer.addPass(new EffectPass(camera, colourGrade, contrastGrade));
+  composer.addPass(new EffectPass(camera, weatherHueSaturation, weatherBrightnessContrast));
   composer.addPass(new EffectPass(camera, toneMappingEffect));
   composer.setSize(viewWidth * activeRenderPixelRatio, viewHeight * activeRenderPixelRatio);
 } catch (postFxError) {
@@ -3417,6 +3419,16 @@ function animate(now = 0) {
   if(baseHemisphere) baseHemisphere.intensity = THREE.MathUtils.damp(baseHemisphere.intensity,baseHemisphereIntensity*(weatherMode==="STORM"?0.72:weatherMode==="RAIN"?0.88:1),1.2,dt);
   const exposureTarget = isMobileDevice ? 1.08 : 1.12;
   renderer.toneMappingExposure = THREE.MathUtils.damp(renderer.toneMappingExposure,exposureTarget*(weatherMode==="STORM"?0.9:weatherMode==="RAIN"?0.96:1),1.1,dt);
+  // Smoothly shift the post-processing grade with the current weather.
+  // Clear: vivid natural greens; rain: cooler and slightly muted; storm: darker, moodier contrast.
+  if (weatherHueSaturation && weatherBrightnessContrast) {
+    const gradeSaturation = weatherMode === "STORM" ? -0.12 : weatherMode === "RAIN" ? 0.015 : 0.075;
+    const gradeBrightness = weatherMode === "STORM" ? -0.035 : weatherMode === "RAIN" ? -0.005 : 0.015;
+    const gradeContrast = weatherMode === "STORM" ? 0.12 : weatherMode === "RAIN" ? 0.08 : 0.055;
+    weatherHueSaturation.saturation = THREE.MathUtils.damp(weatherHueSaturation.saturation, gradeSaturation, 1.35, dt);
+    weatherBrightnessContrast.brightness = THREE.MathUtils.damp(weatherBrightnessContrast.brightness, gradeBrightness, 1.35, dt);
+    weatherBrightnessContrast.contrast = THREE.MathUtils.damp(weatherBrightnessContrast.contrast, gradeContrast, 1.35, dt);
+  }
   groundSplashes.visible = weatherMode!=="CLEAR";
   groundSplashMat.opacity = weatherMode==="STORM" ? 0.48 : 0.28;
   for(let i=0;i<groundSplashCount;i++){
