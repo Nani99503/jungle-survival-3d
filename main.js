@@ -1663,6 +1663,59 @@ for (let i = 0; i < 18; i++) {
 }
 
 // A small pool widens the stream at a bend and provides a clear water landmark.
+// Player interaction effects for shallow water and changing ground surfaces.
+const playerStepRingGeo = new THREE.TorusGeometry(0.13,0.018,5,14);
+const playerStepRingMat = new THREE.MeshBasicMaterial({color:0xc3e6e8,transparent:true,opacity:0,depthWrite:false});
+const playerStepRing = new THREE.Mesh(playerStepRingGeo,playerStepRingMat);
+playerStepRing.rotation.x=-Math.PI/2;
+playerStepRing.visible=false;
+scene.add(playerStepRing);
+const stepDropCount=12;
+const stepDropGeo=new THREE.SphereGeometry(0.045,6,5);
+const stepDropMat=new THREE.MeshBasicMaterial({color:0xb8dce2,transparent:true,opacity:0,depthWrite:false});
+const stepDrops=new THREE.InstancedMesh(stepDropGeo,stepDropMat,stepDropCount);
+stepDrops.frustumCulled=false;
+const stepDropDummy=new THREE.Object3D();
+const stepDropData=Array.from({length:stepDropCount},(_,i)=>({angle:i*2.399963,phase:(i/stepDropCount),speed:1.4+(i%4)*0.22}));
+for(let i=0;i<stepDropCount;i++){
+  stepDropDummy.position.set(0,-100,0);stepDropDummy.scale.setScalar(0.001);
+  stepDropDummy.updateMatrix();stepDrops.setMatrixAt(i,stepDropDummy.matrix);
+}
+scene.add(stepDrops);
+let stepEffectUntil=0;
+let stepSurface="grass";
+let lastStepAt=0;
+function updatePlayerSurfaceEffects(elapsed, moving, airborne, terrainY) {
+  const dx=(player.x-poolX)/10.44;
+  const dz=(player.z-poolZ)/6.84;
+  const inPool=(dx*dx+dz*dz)<1;
+  stepSurface=inPool?"water":(weatherModeIndex>0?"mud":"grass");
+  const active=inPool&&moving&&!airborne;
+  playerStepRing.visible=active;
+  stepDrops.visible=active;
+  if(!active){playerStepRingMat.opacity=0;stepDropMat.opacity=0;return;}
+  const phase=(elapsed*2.2)%1;
+  const ringScale=0.55+phase*1.9;
+  playerStepRing.position.set(player.x,terrainY+0.09,player.z);
+  playerStepRing.scale.set(ringScale,ringScale,ringScale);
+  playerStepRingMat.opacity=(1-phase)*0.48;
+  stepDropMat.opacity=(1-phase)*0.7;
+  for(let i=0;i<stepDropCount;i++){
+    const item=stepDropData[i];
+    const t=(phase+item.phase)%1;
+    const a=item.angle+elapsed*0.4;
+    const radius=0.22+t*0.62;
+    stepDropDummy.position.set(
+      player.x+Math.cos(a)*radius,
+      terrainY+0.07+Math.sin(t*Math.PI)*0.5,
+      player.z+Math.sin(a)*radius
+    );
+    stepDropDummy.scale.setScalar((1-t)*0.8+0.05);
+    stepDropDummy.updateMatrix();
+    stepDrops.setMatrixAt(i,stepDropDummy.matrix);
+  }
+  stepDrops.instanceMatrix.needsUpdate=true;
+}
 const poolX = 10, poolZ = -35;
 const pool = new THREE.Mesh(
   new THREE.CircleGeometry(7.2, 64),
@@ -3346,6 +3399,7 @@ function animate(now = 0) {
   playerVisual.position.set(player.x, terrainY + jumpHeight, player.z);
   playerVisual.rotation.y = player.yaw;
   const moveAmount = Math.min(1, length);
+  updatePlayerSurfaceEffects(elapsed, length > 0.08, airborne, terrainY);
   const gaitSpeed = running ? 12.5 : 8.2;
   const gait = elapsed * gaitSpeed;
   const airborne = jumpHeight > 0.12;
