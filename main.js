@@ -1,5 +1,7 @@
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
@@ -338,7 +340,13 @@ for(let strand=0;strand<9;strand++){
 // Load a real textured GLB survivor instead of relying on the block-built placeholder.
 const survivorAssetRoot = new THREE.Group();
 player.add(survivorAssetRoot);
-const survivorLoader = new GLTFLoader();
+// tevy character GLBs use Meshopt geometry and KTX2 textures; configure both decoders.
+const survivorKtx2 = new KTX2Loader()
+  .setTranscoderPath("https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/libs/basis/")
+  .detectSupport(renderer);
+const survivorLoader = new GLTFLoader()
+  .setKTX2Loader(survivorKtx2)
+  .setMeshoptDecoder(MeshoptDecoder);
 // CC0 character: Casual Walker by tevy.dev (hoodie, jeans, shoes; rigged with idle/walk/look-around/wave).
 // Pinned model URL: https://tevy.dev/models/casual-walker/v1/lod0.glb
 const survivorModelUrl = "https://tevy.dev/models/casual-walker/v1/lod0.glb";
@@ -371,9 +379,11 @@ survivorLoader.load(
     survivorAssetRoot.add(model);
     const clips = gltf.animations || [];
     const choose = (terms) => clips.find(c => terms.some(t => c.name.toLowerCase().includes(t)));
-    const walk = choose(["walk","walking","locomotion"]);
+    const exactWalk = clips.find(c => c.name.toLowerCase() === "walk");
+    const exactIdle = clips.find(c => c.name.toLowerCase() === "idle");
+    const walk = exactWalk || choose(["walk","walking","locomotion"]);
     const run = choose(["run","sprint","jog"]);
-    const idle = choose(["idle","stand","breath"]);
+    const idle = exactIdle || choose(["idle","stand","breath"]);
     const lookAround = choose(["look_around","look around","look"]);
     // Only use the external model when it contains a usable locomotion animation.
     // Otherwise keep the rounded, detailed built-in survivor visible.
