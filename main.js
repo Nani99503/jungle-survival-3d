@@ -144,7 +144,19 @@ for(let i=0;i<18;i++){
 }
 function randSafe(i){return ((i*37+13)%97)/97;}
 
-const trunkGeo = new THREE.CylinderGeometry(0.22, 0.48, 4.6, 28, 10);
+// Irregular tapered trunk with subtle natural bends and surface variation.
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.52, 4.8, 40, 22);
+{
+  const p=trunkGeo.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i), radial=Math.sqrt(p.getX(i)*p.getX(i)+p.getZ(i)*p.getZ(i));
+    const angle=Math.atan2(p.getZ(i),p.getX(i));
+    const taper=1+0.035*Math.sin(y*2.4+angle*3)+0.018*Math.sin(angle*7+y*4);
+    p.setX(i,p.getX(i)*taper+0.045*Math.sin(y*0.75));
+    p.setZ(i,p.getZ(i)*taper+0.035*Math.cos(y*0.62));
+  }
+  p.needsUpdate=true;trunkGeo.computeVertexNormals();
+}
 enableAoUv(trunkGeo);
 // Individual curved tropical leaves replace the obvious spherical low-poly canopy blobs.
 function makeTropicalLeafGeometry() {
@@ -172,7 +184,10 @@ const leafGeo = makeTropicalLeafGeometry();
 function makeBarkTexture(){
  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");g.fillStyle="#493321";g.fillRect(0,0,256,512);
  let q=9137;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
- for(let i=0;i<150;i++){const x=rnd()*256,w=1+rnd()*8;g.fillStyle=["#65472d","#755235","#38291f","#8a633d","#9a7047"][Math.floor(rnd()*5)];g.globalAlpha=.16+rnd()*.4;g.fillRect(x,0,w,512);}g.globalAlpha=1;
+ for(let i=0;i<240;i++){const x=rnd()*256,w=1+rnd()*9;g.fillStyle=["#65472d","#755235","#38291f","#8a633d","#9a7047","#b08351"][Math.floor(rnd()*6)];g.globalAlpha=.12+rnd()*.42;g.fillRect(x,0,w,512);}g.globalAlpha=1;
+  // Fine fissures, flaky bark plates and broken highlights.
+  for(let i=0;i<460;i++){const x=rnd()*256,y=rnd()*512;g.strokeStyle=i%2?"rgba(18,12,8,.34)":"rgba(201,158,101,.2)";g.lineWidth=.45+rnd()*1.5;g.beginPath();g.moveTo(x,y);g.lineTo(x+(rnd()-.5)*5,y+12+rnd()*52);g.stroke();}
+  for(let i=0;i<95;i++){const x=rnd()*256,y=rnd()*512;g.fillStyle="rgba(20,15,9,.2)";g.beginPath();g.ellipse(x,y,1+rnd()*3,3+rnd()*8,rnd(),0,Math.PI*2);g.fill();}
  // Long split grooves, broken ridges and dark knot scars create layered bark relief.
  for(let i=0;i<210;i++){const x=rnd()*256,y=rnd()*512;g.strokeStyle=i%3?"rgba(20,14,9,.34)":"rgba(190,143,88,.22)";g.lineWidth=.6+rnd()*2.2;g.beginPath();g.moveTo(x,y);g.bezierCurveTo(x+(rnd()-.5)*8,y+35,x+(rnd()-.5)*12,y+75,x+(rnd()-.5)*5,y+110);g.stroke();}
  for(let i=0;i<18;i++){const x=rnd()*256,y=rnd()*512;g.fillStyle="rgba(24,16,10,.34)";g.beginPath();g.ellipse(x,y,2+rnd()*4,5+rnd()*10,rnd()*.5,0,Math.PI*2);g.fill();}
@@ -267,7 +282,7 @@ for (let i = 0; i < 82; i++) {
     rootRidge.castShadow=true;tree.add(rootRidge);
   }
   // Small moss pads cling to the shaded lower bark.
-  const mossMat = new THREE.MeshStandardMaterial({color:0x405c32,roughness:1});
+  const mossMat = new THREE.MeshStandardMaterial({color:0x405c32,roughness:1, bumpScale:0.04});
   for(let mossIndex=0;mossIndex<3;mossIndex++){
     const ma=mossIndex*Math.PI*2/3+rand()*.4;
     const moss=new THREE.Mesh(new THREE.SphereGeometry(.22,10,7),mossMat);
