@@ -3,6 +3,7 @@ import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 import { KTX2Loader } from "three/addons/loaders/KTX2Loader.js";
 import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { Reflector } from "three/addons/objects/Reflector.js";
 
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
@@ -245,8 +246,10 @@ const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color:
 ground.receiveShadow = true; scene.add(ground);
 
 const waterGeometry = new THREE.PlaneGeometry(22, 13, 72, 48);
-const waterMaterial = new THREE.MeshPhysicalMaterial({color:0x477d79,roughness:0.2,metalness:0.04,ior:1.333,reflectivity:0.72,clearcoat:0.9,clearcoatRoughness:0.1,envMapIntensity:1.15,transparent:true,opacity:0.94});
-const water = new THREE.Mesh(waterGeometry,waterMaterial);
+// Real-time planar reflections capture the surrounding canopy, sky and shoreline.
+const water = new Reflector(waterGeometry, { clipBias:0.003, textureWidth:768, textureHeight:768, color:0x789b94 });
+water.material.uniforms.color.value.setHex(0x789b94);
+water.material.uniforms.tDiffuse.value; // Reflection texture is rendered by Reflector each frame.
 water.rotation.x=-Math.PI/2;water.position.set(10,0.15,-35);water.receiveShadow=true;scene.add(water);
 // Soft shoreline foam ribbons add a natural transition between water and muddy banks.
 const shoreMat=new THREE.MeshBasicMaterial({color:0xc1c9ae,transparent:true,opacity:.24,depthWrite:false});
