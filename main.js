@@ -948,6 +948,47 @@ function terrainHeight(x, z) {
   return Math.sin(x * 0.055) * 1.2 + Math.cos(z * 0.07) * 0.9 + Math.sin((x + z) * 0.025) * 1.7;
 }
 
+// Bioluminescent mushroom patches use shared geometry and materials.
+const mushroomStemGeo = new THREE.CylinderGeometry(0.045, 0.07, 0.22, 6);
+const mushroomCapGeo = new THREE.SphereGeometry(0.14, 8, 6);
+const mushroomStemMat = new THREE.MeshStandardMaterial({ color: 0xc5c6a5, roughness: 0.9 });
+const mushroomCapMat = new THREE.MeshStandardMaterial({ color: 0x356b69, emissive: 0x28b9a4, emissiveIntensity: 0.12, roughness: 0.55 });
+const mushroomGlowMat = new THREE.MeshBasicMaterial({ color: 0x52f5d0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+const mushroomPatches = [];
+for (let i = 0; i < 24; i++) {
+  const a = random() * Math.PI * 2, r = 9 + random() * 66;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (Math.abs(x) < 4 && z < 12 && z > -20) continue;
+  const patch = new THREE.Group();
+  patch.position.set(x, terrainHeight(x, z) + 0.02, z);
+  const count = 2 + Math.floor(random() * 3);
+  for (let j = 0; j < count; j++) {
+    const mushroom = new THREE.Group(), scale = 0.65 + random() * 0.7;
+    const stem = new THREE.Mesh(mushroomStemGeo, mushroomStemMat);
+    stem.position.y = 0.11 * scale; stem.scale.setScalar(scale);
+    const cap = new THREE.Mesh(mushroomCapGeo, mushroomCapMat);
+    cap.position.y = 0.23 * scale; cap.scale.set(1, 0.48, 1); cap.scale.multiplyScalar(scale);
+    mushroom.add(stem, cap);
+    mushroom.position.set((random() - 0.5) * 0.7, 0, (random() - 0.5) * 0.7);
+    patch.add(mushroom);
+  }
+  const glow = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), mushroomGlowMat);
+  glow.position.y = 0.22; glow.scale.set(1.25, 0.45, 1.25); patch.add(glow);
+  scene.add(patch); mushroomPatches.push({ patch, glow, phase: random() * Math.PI * 2 });
+}
+// Small drifting firefly points, with lower counts on phones.
+const fireflyCount = isMobileDevice ? 34 : 58;
+const fireflyPositions = new Float32Array(fireflyCount * 3);
+const fireflyPhases = Array.from({ length: fireflyCount }, () => random() * Math.PI * 2);
+const fireflySpeeds = Array.from({ length: fireflyCount }, () => 0.35 + random() * 0.55);
+const fireflyRadii = Array.from({ length: fireflyCount }, () => 4 + random() * 19);
+const fireflyAngles = Array.from({ length: fireflyCount }, () => random() * Math.PI * 2);
+const fireflyGeometry = new THREE.BufferGeometry();
+fireflyGeometry.setAttribute('position', new THREE.BufferAttribute(fireflyPositions, 3));
+const fireflyMaterial = new THREE.PointsMaterial({ color: 0xbaff8a, size: isMobileDevice ? 3 : 3.8, sizeAttenuation: false, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+const fireflies = new THREE.Points(fireflyGeometry, fireflyMaterial);
+fireflies.frustumCulled = false; fireflies.renderOrder = 3; scene.add(fireflies);
+
 // Low shrubs and saplings add a second vegetation layer between the trees and grass.
 const shrubMats = [0x315f35, 0x426d3c, 0x527b43, 0x294f2d].map(c =>
   new THREE.MeshStandardMaterial({ color: c, roughness: 1 })
@@ -3466,6 +3507,22 @@ function animate(now = 0) {
   skyUniforms.uDaylight.value = THREE.MathUtils.damp(skyUniforms.uDaylight.value, daylight, 0.65, dt);
   // Fade stars and moon in naturally after sunset; keep moon lighting shadow-free for mobile.
   const nightVisibility = THREE.MathUtils.smoothstep(nightFactor, 0.12, 0.82);
+  fireflyMaterial.opacity = THREE.MathUtils.damp(fireflyMaterial.opacity, nightVisibility * 0.95, 0.8, dt);
+  for (let i = 0; i < fireflyCount; i++) {
+    const angle = fireflyAngles[i] + elapsed * fireflySpeeds[i] * 0.22;
+    const radius = fireflyRadii[i] + Math.sin(elapsed * 0.7 + fireflyPhases[i]) * 1.2;
+    const x = player.x + Math.cos(angle) * radius, z = player.z + Math.sin(angle) * radius;
+    fireflyPositions[i * 3] = x;
+    fireflyPositions[i * 3 + 1] = terrainHeight(x, z) + 0.7 + (Math.sin(elapsed * fireflySpeeds[i] * 1.8 + fireflyPhases[i]) + 1) * 1.15;
+    fireflyPositions[i * 3 + 2] = z;
+  }
+  fireflyGeometry.attributes.position.needsUpdate = true;
+  for (const item of mushroomPatches) {
+    const pulse = 0.72 + Math.sin(elapsed * 1.25 + item.phase) * 0.28;
+    item.glow.material.opacity = nightVisibility * 0.16 * pulse;
+    item.glow.scale.set(1.25 * pulse, 0.45, 1.25 * pulse);
+  }
+  mushroomCapMat.emissiveIntensity = 0.08 + nightVisibility * 0.72;
   starMaterial.opacity = THREE.MathUtils.damp(starMaterial.opacity, nightVisibility * 0.92, 0.55, dt);
   moonMaterial.opacity = THREE.MathUtils.damp(moonMaterial.opacity, nightVisibility * 0.92, 0.5, dt);
   moonGlow.material.opacity = THREE.MathUtils.damp(moonGlow.material.opacity, nightVisibility * 0.12, 0.5, dt);
