@@ -928,7 +928,7 @@ viewModel.visible=false;camera.add(viewModel);
 
 // Third-person equipment is attached directly to the survivor's right hand.
 const worldWeaponRoot=new THREE.Group();
-playerArms[1].add(worldWeaponRoot);
+player.add(worldWeaponRoot);
 worldWeaponRoot.position.set(0,-.78,.12);
 worldWeaponRoot.rotation.set(-.25,0,-.12);
 const worldWeaponGroups={};
