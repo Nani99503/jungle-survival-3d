@@ -14,7 +14,8 @@ scene.fog = new THREE.Fog(0x9db8a0, 55, 210);
 
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.shadowMap.autoUpdate = true;
 renderer.setClearColor(0x9db8a0, 1);
 renderer.info.autoReset = true;
 renderer.shadowMap.enabled = true;
@@ -24,16 +25,21 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 mount.appendChild(renderer.domElement);
 
-scene.add(new THREE.HemisphereLight(0xd8edff, 0x34452b, 1.55));
-const sun = new THREE.DirectionalLight(0xffedce, 2.2);
+const hemi = new THREE.HemisphereLight(0xc9e4f3, 0x27351f, 1.05);
+scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffe6c2, 2.65);
 sun.position.set(-35, 55, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1536, 1536);
-sun.shadow.bias = -0.00012;
-sun.shadow.normalBias = 0.025;
-sun.shadow.camera.left = -65; sun.shadow.camera.right = 65;
-sun.shadow.camera.top = 65; sun.shadow.camera.bottom = -65;
-scene.add(sun);
+sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.bias = -0.00008;
+sun.shadow.normalBias = 0.018;
+sun.shadow.camera.left = -48; sun.shadow.camera.right = 48;
+sun.shadow.camera.top = 48; sun.shadow.camera.bottom = -48;
+sun.shadow.camera.near = 1; sun.shadow.camera.far = 125;
+sun.shadow.radius = 5;
+sun.target.position.set(0,0,0);
+scene.add(sun,sun.target);
+renderer.toneMappingExposure = 0.92;
 
 function heightAt(x,z){
   return Math.sin(x*0.055)*1.2 + Math.cos(z*0.07)*0.9
@@ -68,12 +74,20 @@ const soilTexture=makeSoilTexture();
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, vertexColors:true, roughness: 1 }));
 ground.receiveShadow = true; scene.add(ground);
 
-const waterGeometry = new THREE.PlaneGeometry(22, 13, 48, 32);
-const water = new THREE.Mesh(waterGeometry, new THREE.MeshStandardMaterial({ color: 0x3c9caa, roughness: 0.22, metalness: 0.12, transparent: true, opacity: 0.88 }));
-water.rotation.x = -Math.PI / 2; water.position.set(10, 0.15, -35); scene.add(water);
+const waterGeometry = new THREE.PlaneGeometry(22, 13, 72, 48);
+const waterMaterial = new THREE.MeshPhysicalMaterial({color:0x477d79,roughness:0.16,metalness:0.08,clearcoat:0.85,clearcoatRoughness:0.12,transparent:true,opacity:0.91});
+const water = new THREE.Mesh(waterGeometry,waterMaterial);
+water.rotation.x=-Math.PI/2;water.position.set(10,0.15,-35);water.receiveShadow=true;scene.add(water);
+// Soft shoreline foam ribbons add a natural transition between water and muddy banks.
+const shoreMat=new THREE.MeshBasicMaterial({color:0xc1c9ae,transparent:true,opacity:.24,depthWrite:false});
+for(let i=0;i<18;i++){
+ const foam=new THREE.Mesh(new THREE.TorusGeometry(.32+randSafe(i)*.42,.025,5,18),shoreMat);
+ foam.rotation.x=-Math.PI/2;foam.position.set(1.2+(i%6)*3.4,.19,-29-Math.floor(i/6)*3.1);foam.scale.set(1.6,.7,1);scene.add(foam);
+}
+function randSafe(i){return ((i*37+13)%97)/97;}
 
 const trunkGeo = new THREE.CylinderGeometry(0.24, 0.38, 3.5, 14, 3);
-const leafGeo = new THREE.IcosahedronGeometry(1, 2);
+const leafGeo = new THREE.SphereGeometry(1, 24, 18);
 // Procedural vertical bark grain shared by trunks.
 function makeBarkTexture(){
  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");g.fillStyle="#493321";g.fillRect(0,0,256,512);
@@ -283,8 +297,19 @@ const nose=new THREE.Mesh(new THREE.SphereGeometry(0.055,10,8),skinMat);
 nose.scale.set(0.75,0.8,0.9);nose.position.set(0,-0.075,0.32);faceGroup.add(nose);
 const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.018,0.018),detailMat);
 mouth.position.set(0,-0.17,0.302);faceGroup.add(mouth);
-const hairFront=new THREE.Mesh(new THREE.SphereGeometry(0.34,14,10,0,Math.PI*2,0,Math.PI*0.42),new THREE.MeshStandardMaterial({color:0x211e19,roughness:0.96}));
+const hairFront=new THREE.Mesh(new THREE.SphereGeometry(0.34,24,18,0,Math.PI*2,0,Math.PI*0.42),new THREE.MeshStandardMaterial({color:0x211e19,roughness:0.96}));
 hairFront.position.set(0,0.17,0.035);hairFront.scale.set(1.08,0.82,1.05);faceGroup.add(hairFront);
+// Ears, brow ridges and subtle cheek volume give the fallback face a more human silhouette.
+for(const side of [-1,1]){
+ const ear=new THREE.Mesh(new THREE.SphereGeometry(.075,12,10),skinMat);ear.scale.set(.62,1.18,.58);ear.position.set(side*.315,-.015,.015);faceGroup.add(ear);
+ const brow=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.085,3,7),detailMat);brow.position.set(side*.125,.095,.31);brow.rotation.z=side*-.12;faceGroup.add(brow);
+ const cheek=new THREE.Mesh(new THREE.SphereGeometry(.085,12,9),skinMat);cheek.scale.set(1,.55,.5);cheek.position.set(side*.19,-.105,.255);faceGroup.add(cheek);
+}
+for(let strand=0;strand<9;strand++){
+ const angle=(strand/9)*Math.PI*1.45-.72;
+ const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.18,3,6),new THREE.MeshStandardMaterial({color:strand%2?0x29251f:0x171612,roughness:1}));
+ lock.position.set(Math.sin(angle)*.22,.25+Math.cos(angle)*.06,.2+Math.cos(angle)*.12);lock.rotation.z=angle*.35;faceGroup.add(lock);
+}
 // Load a real textured GLB survivor instead of relying on the block-built placeholder.
 const survivorAssetRoot = new THREE.Group();
 player.add(survivorAssetRoot);
