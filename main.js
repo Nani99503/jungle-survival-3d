@@ -287,18 +287,18 @@ for (let i = 0; i < 82; i++) {
   }
   // One consolidated canopy batch per tree: hundreds of individually posed leaves,
   // but far fewer draw calls than separate cluster meshes.
-  const leafBatch = new THREE.InstancedMesh(leafGeo, leafMats[0], 306);
+  const leafBatch = new THREE.InstancedMesh(leafGeo, leafMats[0], 540);
   const leafDummy = new THREE.Object3D();
   let leafIndex = 0;
   for (let cluster = 0; cluster < 9; cluster++) {
     const centerAngle = cluster * 2.399;
     const ring = cluster === 0 ? 0 : 0.72 + rand() * 0.68;
     const center = new THREE.Vector3(Math.cos(centerAngle)*ring, 3.2+(cluster%4)*0.62, Math.sin(centerAngle)*ring);
-    for (let localLeaf = 0; localLeaf < 34; localLeaf++) {
+    for (let localLeaf = 0; localLeaf < 60; localLeaf++) {
       const azimuth = rand()*Math.PI*2, elevation = (rand()-0.38)*1.35, radius = 0.18+rand()*0.72;
       leafDummy.position.set(center.x+Math.cos(azimuth)*radius,center.y+Math.sin(elevation)*radius,center.z+Math.sin(azimuth)*radius);
       leafDummy.rotation.set(-0.45+rand()*0.9,azimuth,(rand()-0.5)*0.8);
-      const size=0.38+rand()*0.34;
+      const size=0.32+rand()*0.22;
       leafDummy.scale.set(size,size*(0.8+rand()*0.45),size);
       leafDummy.updateMatrix(); leafBatch.setMatrixAt(leafIndex,leafDummy.matrix);
       leafBatch.setColorAt(leafIndex,new THREE.Color().setHSL(0.25+rand()*0.08,0.42+rand()*0.22,0.27+rand()*0.2));
@@ -365,7 +365,7 @@ const grassTexture=makeGrassTexture();
 const grassHeight=makeHeightTexture(grassTexture,0.34);
 const grassMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, map:grassTexture, bumpMap:grassHeight, bumpScale:0.018, roughness:0.96, side:THREE.DoubleSide });
 addFoliageWind(grassMaterial, 0.24, 1.15);
-const grassCount = 3000;
+const grassCount = 9000;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
 const grassColor = new THREE.Color();
@@ -375,7 +375,7 @@ for (let i = 0; i < grassCount; i++) {
   if (Math.abs(x - 10) < 13 && Math.abs(z + 35) < 9) { grassDummy.position.set(1000, -100, 1000); }
   else { grassDummy.position.set(x, heightAt(x,z), z); }
   grassDummy.rotation.set(0,rand()*Math.PI*2,(rand()-0.5)*0.16);
-  const scale = 0.48 + rand() * 0.72;
+  const scale = 0.62 + rand() * 0.58;
   grassDummy.scale.set(scale,scale,scale);
   grassDummy.updateMatrix();
   grass.setMatrixAt(i, grassDummy.matrix);
