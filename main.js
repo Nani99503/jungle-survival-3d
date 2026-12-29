@@ -301,9 +301,9 @@ for(let i=0;i<34;i++){
  const log=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.7+rand()*1.8,7),fallenLogMat);
  log.position.set(x,heightAt(x,z)+.16,z);log.rotation.set((rand()-.5)*.15,rand()*Math.PI,(rand()-.5)*.12);log.castShadow=true;log.receiveShadow=true;scene.add(log);
 }
-const leafGeo=new THREE.SphereGeometry(.22,7,5);
+const groundLeafGeo=new THREE.SphereGeometry(.22,7,5);
 const leafMatsGround=[0x294d2b,0x456337,0x6b7540,0x755a38].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
-const leafInstances=new THREE.InstancedMesh(leafGeo,leafMatsGround[0],420);
+const leafInstances=new THREE.InstancedMesh(groundLeafGeo,leafMatsGround[0],420);
 for(let i=0;i<420;i++){
  const a=rand()*Math.PI*2,r=6+rand()*88,x=Math.cos(a)*r,z=Math.sin(a)*r;
  grassDummy.position.set(x,heightAt(x,z)+.035,z);grassDummy.rotation.set(rand()*.25,rand()*Math.PI,rand()*.25);
