@@ -356,6 +356,25 @@ for (let i = 0; i < 95; i++) {
   floorCtx.fillStyle = "rgba(27, 48, 25, 0.22)";
   floorCtx.beginPath(); floorCtx.ellipse(x, y, 5 + randomFloor() * 15, 3 + randomFloor() * 8, randomFloor() * 3, 0, Math.PI * 2); floorCtx.fill();
 }
+// Layered soil variation: muted clay, damp earth and tiny mineral flecks.
+for (let i = 0; i < 150; i++) {
+  const x = randomFloor() * 512, y = randomFloor() * 512;
+  const rx = 7 + randomFloor() * 27, ry = 4 + randomFloor() * 16;
+  const wet = randomFloor();
+  floorCtx.fillStyle = wet > 0.48
+    ? `rgba(35, 43, 30, ${0.08 + randomFloor() * 0.13})`
+    : `rgba(112, 76, 43, ${0.07 + randomFloor() * 0.12})`;
+  floorCtx.beginPath();
+  floorCtx.ellipse(x, y, rx, ry, randomFloor() * Math.PI, 0, Math.PI * 2);
+  floorCtx.fill();
+}
+for (let i = 0; i < 2600; i++) {
+  const x = randomFloor() * 512, y = randomFloor() * 512;
+  const size = 0.45 + randomFloor() * 1.65;
+  const tone = Math.floor(65 + randomFloor() * 75);
+  floorCtx.fillStyle = `rgba(${tone}, ${tone - 5}, ${Math.max(28, tone - 24)}, ${0.10 + randomFloor() * 0.22})`;
+  floorCtx.fillRect(x, y, size, size * (0.5 + randomFloor()));
+}
 function randomFloor() { floorSeed = (floorSeed * 16807) % 2147483647; return (floorSeed - 1) / 2147483646; }
 const floorTexture = new THREE.CanvasTexture(floorCanvas);
 floorTexture.colorSpace = THREE.SRGBColorSpace;
