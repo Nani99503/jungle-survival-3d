@@ -1744,12 +1744,15 @@ for(const side of [-1,1]){
 characterPart(characterRoot,new THREE.BoxGeometry(0.13,0.035,0.025),detailMat,[0,1.28,0.345]);
 
 const armPivots=[];
+const forearmPivots=[];
+const handFingerGroups=[];
 for(const side of [-1,1]){
   const arm=new THREE.Group();
   arm.position.set(side*0.265,1.385,-0.005); characterRoot.add(arm);
   characterCapsule(arm,shirtMat,[0,-0.205,0],0.09,0.31,[1,1,0.98]);
   characterSphere(arm,shirtDarkMat,[0,-0.36,0],[0.092,0.065,0.09]);
   const forearm=new THREE.Group(); forearm.position.set(0,-0.37,0); arm.add(forearm);
+  forearmPivots.push(forearm);
   characterCapsule(forearm,skinMat,[0,-0.12,-0.005],0.067,0.18,[1,1,0.92]);
   characterSphere(forearm,skinLightMat,[0,-0.245,-0.012],[0.072,0.07,0.065]);
   for(let finger=0;finger<4;finger++){
@@ -1766,6 +1769,7 @@ for(const side of [-1,1]){
   thumb.rotation.z=side*0.72;
   characterSphere(forearm,skinLightMat,[side*0.087,-0.286,-0.035],[0.017,0.018,0.014]);
   armPivots.push(arm);
+  handFingerGroups.push(forearm);
   const leg=new THREE.Group(); leg.position.set(side*0.13,0.86,0); characterRoot.add(leg);
   characterCapsule(leg,trouserMat,[0,-0.22,0],0.12,0.34,[1,1.02,0.98]);
   characterSphere(leg,trouserLightMat,[0,-0.43,-0.006],[0.105,0.12,0.105]);
@@ -2218,6 +2222,16 @@ function animate(now = 0) {
     const target = airborne ? (index === 0 ? -0.42 : -0.62) : (moveAmount > 0.08 ? stride * Math.cos(phase) * 0.82 : Math.sin(elapsed * 1.4 + index) * 0.025);
     arm.rotation.x = THREE.MathUtils.damp(arm.rotation.x,target,12,dt);
   });
+  // Elbow follow-through adds a second motion layer to the arm swing.
+  forearmPivots.forEach((forearm,index) => {
+    const phase=index===0?Math.PI:0;
+    const elbowTarget=airborne?-0.24:(moveAmount>0.08?Math.max(0,stride*Math.cos(phase))*0.48:Math.sin(elapsed*1.1+index)*0.018);
+    forearm.rotation.x=THREE.MathUtils.damp(forearm.rotation.x,elbowTarget,10,dt);
+    forearm.rotation.z=THREE.MathUtils.damp(forearm.rotation.z,(index===0?-1:1)*0.025,5,dt);
+  });
+  // A restrained backpack counter-sway makes the equipment respond to movement.
+  const packSway=moveAmount>0.08&&!airborne?Math.sin(gait*2+0.35)*0.018:Math.sin(elapsed*0.8)*0.006;
+  characterRoot.rotation.y=THREE.MathUtils.damp(characterRoot.rotation.y,packSway,5,dt);
   characterRoot.rotation.z = moveAmount > 0.08 && !airborne ? Math.sin(gait * 2) * 0.025 : 0;
   // Subtle breathing and weight-shift keep the explorer alive while standing still.
   const idleBreath = Math.sin(elapsed * 1.65) * 0.006;
