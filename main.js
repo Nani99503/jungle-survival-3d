@@ -99,7 +99,28 @@ for(let i=0;i<18;i++){
 function randSafe(i){return ((i*37+13)%97)/97;}
 
 const trunkGeo = new THREE.CylinderGeometry(0.22, 0.48, 4.6, 28, 10);
-const leafGeo = new THREE.SphereGeometry(1, 48, 32);
+// Individual curved tropical leaves replace the obvious spherical low-poly canopy blobs.
+function makeTropicalLeafGeometry() {
+  const vertices = [], uvs = [], indices = [];
+  const rows = 7;
+  for (let i = 0; i <= rows; i++) {
+    const t = i / rows;
+    const width = Math.sin(Math.PI * t) * 0.16;
+    const y = t * 1.0;
+    vertices.push(-width, y, Math.sin(Math.PI*t)*0.035, 0, y, Math.sin(Math.PI*t)*0.075, width, y, Math.sin(Math.PI*t)*0.035);
+    uvs.push(0,t,0.5,t,1,t);
+    if (i < rows) {
+      const b = i * 3;
+      indices.push(b,b+3,b+1, b+1,b+3,b+4, b+1,b+4,b+2, b+2,b+4,b+5);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(vertices,3));
+  geo.setAttribute("uv", new THREE.Float32BufferAttribute(uvs,2));
+  geo.setIndex(indices); geo.computeVertexNormals();
+  return geo;
+}
+const leafGeo = makeTropicalLeafGeometry();
 // Procedural vertical bark grain shared by trunks.
 function makeBarkTexture(){
  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");g.fillStyle="#493321";g.fillRect(0,0,256,512);
@@ -199,15 +220,32 @@ for (let i = 0; i < 82; i++) {
     branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
     branch.castShadow = true; branch.receiveShadow = true; tree.add(branch);
   }
-  // Higher tessellation and overlapping irregular crown volumes soften the old low-poly silhouette.
+  // Dense layered leaf clusters create a broken, natural canopy silhouette.
   for (let cluster = 0; cluster < 9; cluster++) {
-    const crown = new THREE.Mesh(leafGeo, leafMats[Math.floor(rand() * leafMats.length)]);
-    const angle = cluster * 2.399;
-    const ring = cluster === 0 ? 0 : 0.78 + rand() * 0.72;
-    crown.position.set(Math.cos(angle) * ring, 3.25 + (cluster % 4) * 0.68, Math.sin(angle) * ring);
-    crown.scale.set(1.05 + rand() * 0.62, 0.82 + rand() * 0.5, 1.05 + rand() * 0.62);
-    crown.rotation.set((rand() - 0.5) * 0.2, rand() * Math.PI * 2, (rand() - 0.5) * 0.2);
-    crown.castShadow = true; crown.receiveShadow = true; tree.add(crown);
+    const centerAngle = cluster * 2.399;
+    const ring = cluster === 0 ? 0 : 0.72 + rand() * 0.68;
+    const center = new THREE.Vector3(Math.cos(centerAngle)*ring, 3.2+(cluster%4)*0.62, Math.sin(centerAngle)*ring);
+    const leafBatch = new THREE.InstancedMesh(leafGeo, leafMats[Math.floor(rand()*leafMats.length)], 34);
+    const leafDummy = new THREE.Object3D();
+    for (let leafIndex = 0; leafIndex < 34; leafIndex++) {
+      const azimuth = rand()*Math.PI*2;
+      const elevation = (rand()-0.38)*1.35;
+      const radius = 0.18+rand()*0.72;
+      leafDummy.position.set(
+        center.x+Math.cos(azimuth)*radius,
+        center.y+Math.sin(elevation)*radius,
+        center.z+Math.sin(azimuth)*radius
+      );
+      leafDummy.rotation.set(-0.45+rand()*0.9, azimuth, (rand()-0.5)*0.8);
+      const size = 0.62+rand()*0.72;
+      leafDummy.scale.set(size,size*(0.8+rand()*0.45),size);
+      leafDummy.updateMatrix();
+      leafBatch.setMatrixAt(leafIndex,leafDummy.matrix);
+      leafBatch.setColorAt(leafIndex,new THREE.Color().setHSL(0.25+rand()*0.08,0.42+rand()*0.22,0.27+rand()*0.2));
+    }
+    leafBatch.instanceMatrix.needsUpdate = true;
+    if (leafBatch.instanceColor) leafBatch.instanceColor.needsUpdate = true;
+    leafBatch.castShadow = true; leafBatch.receiveShadow = true; tree.add(leafBatch);
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
