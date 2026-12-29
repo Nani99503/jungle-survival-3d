@@ -3430,6 +3430,7 @@ function animate(now = 0) {
   skyUniforms.uSunWarmth.value = THREE.MathUtils.damp(skyUniforms.uSunWarmth.value, sunriseSunset, 0.8, dt);
   const sunAngle = dayCycle.phase - Math.PI * 0.5;
   sun.position.set(player.x - Math.cos(sunAngle) * 55, 8 + Math.max(0,sunHeight) * 58, player.z + 24);
+  skyUniforms.uSunDirection.value.set(-Math.cos(sunAngle), Math.max(0.02,sunHeight), 0.46).normalize();
   sun.color.copy(baseSunColor).lerp(new THREE.Color(0xffa36b), sunriseSunset * 0.72);
   updatePuddles(elapsed, weatherMode);
   updateForestWetness(weatherMode === "STORM" ? 1 : weatherMode === "RAIN" ? 0.68 : 0, dt, elapsed);
