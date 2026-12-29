@@ -19,6 +19,7 @@ playLandscapeButton?.addEventListener("click", async () => {
   }
 });
 
+const isMobileDevice = matchMedia("(max-width: 900px), (pointer: coarse)").matches;
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x819b83);
 scene.fog = new THREE.FogExp2(0x819b83, 0.009);
@@ -153,7 +154,6 @@ const viewWidth = mount.clientWidth || innerWidth;
 const viewHeight = mount.clientHeight || innerHeight;
 const camera = new THREE.PerspectiveCamera(70, viewWidth / viewHeight, 0.1, 500);
 camera.position.set(0, 1.7, 8);
-const isMobileDevice = matchMedia("(max-width: 900px), (pointer: coarse)").matches;
 const renderer = new THREE.WebGLRenderer({
   antialias: !isMobileDevice,
   powerPreference: "high-performance",
@@ -3557,6 +3557,7 @@ function animate(now = 0) {
   starMaterial.opacity = THREE.MathUtils.damp(starMaterial.opacity, nightVisibility * 0.92, 0.55, dt);
   moonMaterial.opacity = THREE.MathUtils.damp(moonMaterial.opacity, nightVisibility * 0.92, 0.5, dt);
   moonGlow.material.opacity = THREE.MathUtils.damp(moonGlow.material.opacity, nightVisibility * 0.12, 0.5, dt);
+  const sunAngle = dayCycle.phase - Math.PI * 0.5;
   const moonAngle = sunAngle + Math.PI;
   const moonDirection = new THREE.Vector3(Math.cos(moonAngle) * 0.72, Math.max(0.08, Math.sin(moonAngle)), -0.46).normalize();
   moon.position.set(player.x + moonDirection.x * 190, terrainHeight(player.x, player.z) + 2 + moonDirection.y * 190, player.z + moonDirection.z * 190);
@@ -3565,7 +3566,6 @@ function animate(now = 0) {
   moonLight.intensity = THREE.MathUtils.damp(moonLight.intensity, nightVisibility * 0.42, 0.7, dt);
   if (baseHemisphere) baseHemisphere.groundColor.copy(baseHemisphereGroundColor).lerp(new THREE.Color(0x111a2a), nightVisibility * 0.72);
   skyUniforms.uSunWarmth.value = THREE.MathUtils.damp(skyUniforms.uSunWarmth.value, sunriseSunset, 0.8, dt);
-  const sunAngle = dayCycle.phase - Math.PI * 0.5;
   sun.position.set(player.x - Math.cos(sunAngle) * 55, 8 + Math.max(0,sunHeight) * 58, player.z + 24);
   skyUniforms.uSunDirection.value.set(-Math.cos(sunAngle), Math.max(0.02,sunHeight), 0.46).normalize();
   waterUniforms.uSunDirection.value.copy(skyUniforms.uSunDirection.value);
