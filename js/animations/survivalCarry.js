@@ -107,6 +107,8 @@ export class SurvivalCarryController {
         this.heightAt(state.x + Math.sin(state.yaw) * 0.95, state.z + Math.cos(state.yaw) * 0.95) + 0.12,
         state.z + Math.cos(state.yaw) * 0.95
       );
+      this.groundBundle.position.copy(this.pickupFrom);
+      this.groundBundle.visible = true;
       this.setHint("SETTING DOWN FIELD SUPPLIES...");
     }
   }
