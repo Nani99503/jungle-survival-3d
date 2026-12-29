@@ -1695,7 +1695,7 @@ streamGeometry.setAttribute("position", new THREE.Float32BufferAttribute(streamP
 streamGeometry.setIndex(streamIndices);
 streamGeometry.computeVertexNormals();
 // Animated water surface: layered waves, moving light bands and a view-angle sheen.
-const waterUniforms = { uTime: { value: 0 } };
+const waterUniforms = { uTime: { value: 0 }, uSunDirection: { value: new THREE.Vector3(-0.35, 0.82, 0.42) }, uMoonDirection: { value: new THREE.Vector3(0.28, 0.9, -0.32) } };
 const streamMaterial = new THREE.ShaderMaterial({
   uniforms: waterUniforms,
   transparent: true,
@@ -1703,6 +1703,8 @@ const streamMaterial = new THREE.ShaderMaterial({
   depthWrite: true,
   vertexShader: `
     uniform float uTime;
+    uniform vec3 uSunDirection;
+    uniform vec3 uMoonDirection;
     varying vec3 vWorldPosition;
     varying vec3 vWorldNormal;
     varying float vWave;
@@ -1740,8 +1742,8 @@ const streamMaterial = new THREE.ShaderMaterial({
       float glintPattern = pow(max(0.0, fineRipples * 0.5 + 0.5), 12.0);
       vec3 reflectedView = reflect(-V, N);
       float skyReflection = pow(fresnel, 0.72) * smoothstep(-0.18, 0.72, reflectedView.y);
-      float sunReflection = pow(max(0.0, dot(reflectedView, normalize(vec3(-0.35, 0.82, 0.42)))), 34.0);
-      float moonReflection = pow(max(0.0, dot(reflectedView, normalize(vec3(0.28, 0.9, -0.32)))), 42.0);
+      float sunReflection = pow(max(0.0, dot(reflectedView, normalize(uSunDirection))), 34.0);
+      float moonReflection = pow(max(0.0, dot(reflectedView, normalize(uMoonDirection))), 42.0);
       float bands = smoothstep(0.68, 0.98, sin(vWorldPosition.x * 0.72 + vWorldPosition.z * 1.18 - uTime * 1.55));
       float causticA = sin(vWorldPosition.x * 2.8 + uTime * 0.72) * sin(vWorldPosition.z * 2.35 - uTime * 0.58);
       float causticB = sin((vWorldPosition.x + vWorldPosition.z) * 3.1 + uTime * 0.44);
@@ -3545,6 +3547,8 @@ function animate(now = 0) {
   const sunAngle = dayCycle.phase - Math.PI * 0.5;
   sun.position.set(player.x - Math.cos(sunAngle) * 55, 8 + Math.max(0,sunHeight) * 58, player.z + 24);
   skyUniforms.uSunDirection.value.set(-Math.cos(sunAngle), Math.max(0.02,sunHeight), 0.46).normalize();
+  waterUniforms.uSunDirection.value.copy(skyUniforms.uSunDirection.value);
+  waterUniforms.uMoonDirection.value.set(Math.cos(sunAngle + Math.PI) * 0.72, Math.max(0.08, -sunHeight), -0.46).normalize();
   sun.color.copy(baseSunColor).lerp(new THREE.Color(0xffa36b), sunriseSunset * 0.72);
   updatePuddles(elapsed, weatherMode);
   updateForestWetness(weatherMode === "STORM" ? 1 : weatherMode === "RAIN" ? 0.68 : 0, dt, elapsed);
