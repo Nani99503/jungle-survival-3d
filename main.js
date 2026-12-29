@@ -69,7 +69,7 @@ groundGeo.computeVertexNormals();
 function makeSoilTexture(){
  const c=document.createElement("canvas");c.width=c.height=512;const g=c.getContext("2d");
  g.fillStyle="#554b35";g.fillRect(0,0,512,512);let n=24680;const rnd=()=>{n=(n*16807)%2147483647;return(n-1)/2147483646;};
- for(let i=0;i<18000;i++){const x=rnd()*512,y=rnd()*512,r=.4+rnd()*3.8,v=Math.floor(55+rnd()*85);g.fillStyle=rnd()>.52?"rgba("+(v+12)+","+(v+5)+","+(v-10)+","+(.12+rnd()*.24)+")":"rgba(20,25,15,"+(.08+rnd()*.2)+")";g.beginPath();g.ellipse(x,y,r*1.8,r,rnd()*Math.PI,0,Math.PI*2);g.fill();}
+ for(let i=0;i<5000;i++){const x=rnd()*512,y=rnd()*512,r=.4+rnd()*3.8,v=Math.floor(55+rnd()*85);g.fillStyle=rnd()>.52?"rgba("+(v+12)+","+(v+5)+","+(v-10)+","+(.12+rnd()*.24)+")":"rgba(20,25,15,"+(.08+rnd()*.2)+")";g.beginPath();g.ellipse(x,y,r*1.8,r,rnd()*Math.PI,0,Math.PI*2);g.fill();}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(8,8);t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const soilTexture=makeSoilTexture();
@@ -95,7 +95,7 @@ function makeBarkTexture(){
  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");g.fillStyle="#493321";g.fillRect(0,0,256,512);
  let q=9137;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
  for(let i=0;i<95;i++){const x=rnd()*256,w=1+rnd()*7;g.fillStyle=["#65472d","#755235","#38291f","#8a633d"][Math.floor(rnd()*4)];g.globalAlpha=.18+rnd()*.38;g.fillRect(x,0,w,512);}g.globalAlpha=1;
- for(let i=0;i<240;i++){g.strokeStyle="rgba(24,18,12,.24)";g.lineWidth=.5+rnd()*1.5;const x=rnd()*256;g.beginPath();g.moveTo(x,rnd()*512);g.lineTo(x+(rnd()-.5)*9,rnd()*512);g.stroke();}
+ for(let i=0;i<120;i++){g.strokeStyle="rgba(24,18,12,.24)";g.lineWidth=.5+rnd()*1.5;const x=rnd()*256;g.beginPath();g.moveTo(x,rnd()*512);g.lineTo(x+(rnd()-.5)*9,rnd()*512);g.stroke();}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=4;return t;
 }
 const barkTexture=makeBarkTexture();
@@ -382,7 +382,8 @@ survivorLoader.load(
       player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
       survivorAssetRoot.visible = true;
       survivorMixer = new THREE.AnimationMixer(model);
-      survivorActions = { idle: survivorMixer.clipAction(idle || walk || run) };\n      if (lookAround) survivorActions.lookAround = survivorMixer.clipAction(lookAround);
+      survivorActions = { idle: survivorMixer.clipAction(idle || walk || run) };
+      if (lookAround) survivorActions.lookAround = survivorMixer.clipAction(lookAround);
       survivorActions.walk = survivorMixer.clipAction(walk || run);
       survivorActions.run = survivorMixer.clipAction(run || walk);
       const jump = choose(["jump","leap"]);
