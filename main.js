@@ -641,22 +641,23 @@ fernInstances.instanceMatrix.needsUpdate = true;
 scene.add(fernInstances);
 
 
-const shirtMat = new THREE.MeshStandardMaterial({color:0x3f5140,roughness:0.92});
-const vestMat = new THREE.MeshStandardMaterial({color:0x28382c,roughness:0.95});
-const pantsMat = new THREE.MeshStandardMaterial({color:0x343a32,roughness:0.96});
-const bootMat = new THREE.MeshStandardMaterial({color:0x29251f,roughness:0.95});
-const strapMat = new THREE.MeshStandardMaterial({color:0x9a7548,roughness:0.9});
-const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xe8e4d5,roughness:0.55});
-const pupilMat = new THREE.MeshStandardMaterial({color:0x171b17,roughness:0.35});
-const detailMat = new THREE.MeshStandardMaterial({color:0x4a2e22,roughness:0.8});
+// Physically based survivor materials: soft cloth sheen, layered leather and natural skin response.
+const shirtMat = new THREE.MeshPhysicalMaterial({color:0x3f5140,roughness:0.88,sheen:0.18,sheenColor:0x52634c,sheenRoughness:0.92});
+const vestMat = new THREE.MeshPhysicalMaterial({color:0x28382c,roughness:0.94,sheen:0.08,sheenColor:0x394a36,sheenRoughness:0.98});
+const pantsMat = new THREE.MeshPhysicalMaterial({color:0x343a32,roughness:0.91,sheen:0.12,sheenColor:0x454a3e,sheenRoughness:0.96});
+const bootMat = new THREE.MeshStandardMaterial({color:0x29251f,roughness:0.88});
+const strapMat = new THREE.MeshPhysicalMaterial({color:0x9a7548,roughness:0.82,clearcoat:0.08,clearcoatRoughness:0.72});
+const eyeWhiteMat = new THREE.MeshStandardMaterial({color:0xe8e4d5,roughness:0.48});
+const pupilMat = new THREE.MeshStandardMaterial({color:0x171b17,roughness:0.28});
+const detailMat = new THREE.MeshStandardMaterial({color:0x4a2e22,roughness:0.78});
 const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,roughness:0.32});
 
 const player = new THREE.Group();
-const bodyMat = new THREE.MeshStandardMaterial({ color: 0x526b48, roughness: 0.85 });
-const skinMat = new THREE.MeshStandardMaterial({ color: 0xc58b65, roughness: 0.9 });
-const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.8, 4, 8), bodyMat); body.position.y = 1.15; body.castShadow = true; player.add(body);
-const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), skinMat); head.position.y = 1.95; head.castShadow = true; player.add(head);
-const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x28251e })); hair.position.y = 2.08; player.add(hair);
+const bodyMat = new THREE.MeshPhysicalMaterial({color:0x526b48,roughness:0.86,sheen:0.14,sheenColor:0x657c55,sheenRoughness:0.96});
+const skinMat = new THREE.MeshPhysicalMaterial({color:0xc58b65,roughness:0.72,clearcoat:0.035,clearcoatRoughness:0.62,sheen:0.1,sheenColor:0xd49b78,sheenRoughness:0.88});
+const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.42, 0.8, 8, 20), bodyMat); body.position.y = 1.15; body.castShadow = true; player.add(body);
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.34, 32, 24), skinMat); head.position.y = 1.95; head.castShadow = true; player.add(head);
+const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35, 32, 20, 0, Math.PI * 2, 0, Math.PI * 0.55), new THREE.MeshStandardMaterial({ color: 0x28251e, roughness:0.92 })); hair.position.y = 2.08; player.add(hair);
 const legMat = new THREE.MeshStandardMaterial({ color: 0x303c32 });
 const playerLegs = [];
 for (const x of [-0.2, 0.2]) {
