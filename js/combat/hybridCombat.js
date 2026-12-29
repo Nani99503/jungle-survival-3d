@@ -10,6 +10,7 @@ export class HybridCombatController {
     this.lastRigDelta = new Map();
     this.rig = {};
     this.worldWeaponScale = 1;
+    this.leftViewRest = options.leftViewArm.position.clone();
   }
 
   bindRig(model) {
@@ -124,6 +125,8 @@ export class HybridCombatController {
     worldWeaponRoot.rotation.z = -0.12 + (this.mode === "attack" && !gun ? -0.22 * envelope : 0);
 
     // First-person arms use the same state clock and matching weapon motion.
+    const supportHandTarget = new this.THREE.Vector3(0.85, -0.27, -0.42);
+    leftViewArm.position.copy(this.leftViewRest).lerp(supportHandTarget, gun ? equipIn : 0);
     leftViewArm.rotation.x = (frame.moving ? Math.sin(frame.gaitPhase) * 0.045 : 0)
       - (gun ? 0.12 * equipIn : 0) + (this.mode === "equip" ? -0.34 * envelope : 0);
     rightViewArm.rotation.x = (frame.moving ? -Math.sin(frame.gaitPhase) * 0.045 : 0)
@@ -134,12 +137,14 @@ export class HybridCombatController {
 
     for (const group of Object.values(weaponGroups)) {
       if (group.visible) {
+        group.scale.setScalar(this.mode === "equip" ? 0.72 + equipIn * 0.28 : 1);
         group.rotation.x = this.mode === "attack" ? (gun ? -0.12 : -0.88) * envelope : 0;
         group.rotation.y = this.mode === "attack" && axe ? 0.24 * envelope : 0;
       }
     }
     for (const group of Object.values(worldWeaponGroups)) {
       if (group.visible) {
+        group.scale.setScalar(this.mode === "equip" ? 0.72 + equipIn * 0.28 : 1);
         group.rotation.x = this.mode === "attack" ? (gun ? -0.08 : -0.72) * envelope : 0;
         group.rotation.y = this.mode === "attack" && axe ? 0.16 * envelope : 0;
       }
