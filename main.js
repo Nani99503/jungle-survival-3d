@@ -1638,6 +1638,70 @@ for (let i = 0; i < 2; i++) {
   riverCrocodiles.push({ croc, tailSegments, phase: i * Math.PI, radius: i === 0 ? 2.8 : 4.5 });
 }
 
+// Tiny riverbank wildlife: frogs make occasional hops while turtles paddle slowly.
+const riverFrogs = [];
+const riverTurtles = [];
+const frogSkinMat = new THREE.MeshStandardMaterial({ color: 0x62a64d, roughness: 0.88 });
+const frogBellyMat = new THREE.MeshStandardMaterial({ color: 0xc4c47b, roughness: 0.95 });
+const frogEyeMat = new THREE.MeshStandardMaterial({ color: 0xd9c85a, roughness: 0.55 });
+const turtleShellMat = new THREE.MeshStandardMaterial({ color: 0x526344, roughness: 0.94 });
+const turtlePlateMat = new THREE.MeshStandardMaterial({ color: 0x303f2d, roughness: 0.96 });
+const turtleSkinMat = new THREE.MeshStandardMaterial({ color: 0x829568, roughness: 0.95 });
+for (let i = 0; i < 5; i++) {
+  const frog = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.SphereGeometry(0.19, 10, 7), frogSkinMat);
+  body.scale.set(1.15, 0.72, 1.35);
+  frog.add(body);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 6), frogBellyMat);
+  belly.scale.set(1, 0.45, 1.1);
+  belly.position.y = -0.08;
+  frog.add(belly);
+  for (const side of [-1, 1]) {
+    const eyeBump = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 6), frogSkinMat);
+    eyeBump.position.set(side * 0.14, 0.12, -0.13);
+    frog.add(eyeBump);
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.035, 7, 5), frogEyeMat);
+    eye.position.set(side * 0.14, 0.16, -0.19);
+    frog.add(eye);
+    const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.016, 6, 5), monkeyDarkMat);
+    pupil.position.set(side * 0.14, 0.16, -0.218);
+    frog.add(pupil);
+    const leg = new THREE.Mesh(new THREE.CapsuleGeometry(0.045, 0.17, 3, 5), frogSkinMat);
+    leg.position.set(side * 0.18, -0.08, 0.12);
+    leg.rotation.x = -0.65;
+    frog.add(leg);
+  }
+  scene.add(frog);
+  riverFrogs.push({ frog, phase: i * 1.8, radius: 8.2 + (i % 3) * 0.65 });
+}
+for (let i = 0; i < 3; i++) {
+  const turtle = new THREE.Group();
+  const shell = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 8), turtleShellMat);
+  shell.scale.set(1.0, 0.62, 1.25);
+  shell.position.y = 0.17;
+  turtle.add(shell);
+  const belly = new THREE.Mesh(new THREE.SphereGeometry(0.31, 10, 7), turtlePlateMat);
+  belly.scale.set(0.95, 0.25, 1.15);
+  belly.position.y = -0.02;
+  turtle.add(belly);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.13, 9, 7), turtleSkinMat);
+  head.position.set(0, 0.10, -0.43);
+  turtle.add(head);
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 5), monkeyDarkMat);
+    eye.position.set(side * 0.085, 0.16, -0.49);
+    turtle.add(eye);
+    for (const front of [-1, 1]) {
+      const foot = new THREE.Mesh(new THREE.SphereGeometry(0.10, 7, 5), turtleSkinMat);
+      foot.scale.set(0.72, 0.55, 1.25);
+      foot.position.set(side * 0.29, -0.06, front * 0.23);
+      turtle.add(foot);
+    }
+  }
+  scene.add(turtle);
+  riverTurtles.push({ turtle, phase: i * 2.1, radius: 5.4 + i * 0.7 });
+}
+
 // Wet riverbanks: layered stones, moss cushions and broken foam at the water edge.
 const bankStoneGeo = new THREE.DodecahedronGeometry(1, 1);
 const bankStoneMat = new THREE.MeshPhysicalMaterial({
@@ -2536,6 +2600,26 @@ function animate(now = 0) {
     const graze=0.5+0.5*Math.sin(elapsed*0.34+item.phase);
     item.headPivot.rotation.x=graze>0.82?0.42:0.06*Math.sin(elapsed*0.7+item.phase);
     item.tail.rotation.x=Math.PI/2+Math.sin(elapsed*2.1+item.phase)*0.16;
+  }
+  // Frogs pause on the damp bank, then make small, gentle hops.
+  for (const item of riverFrogs) {
+    const cycle = elapsed * 0.72 + item.phase;
+    const hop = Math.pow(Math.max(0, Math.sin(cycle)), 5);
+    const angle = item.phase + item.radius * 0.31;
+    const x = poolX + Math.cos(angle) * item.radius;
+    const z = poolZ + Math.sin(angle) * item.radius * 0.72;
+    item.frog.position.set(x, terrainHeight(x, z) + 0.16 + hop * 0.48, z);
+    item.frog.rotation.y = angle + Math.PI * 0.5;
+    item.frog.rotation.z = hop * 0.22;
+  }
+  // Turtles paddle in a slow loop near the shallow pool edge.
+  for (const item of riverTurtles) {
+    const swim = elapsed * 0.045 + item.phase;
+    const x = poolX + Math.cos(swim) * item.radius;
+    const z = poolZ + Math.sin(swim) * item.radius * 0.62;
+    item.turtle.position.set(x, terrainHeight(poolX, poolZ) + 0.53 + Math.sin(elapsed * 1.1 + item.phase) * 0.025, z);
+    item.turtle.rotation.y = -swim;
+    item.turtle.rotation.z = Math.sin(elapsed * 1.5 + item.phase) * 0.035;
   }
   // Crocodiles drift around the pool with gentle bobbing and a slow tail sweep.
   for (const item of riverCrocodiles) {
