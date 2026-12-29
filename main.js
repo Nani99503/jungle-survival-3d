@@ -762,9 +762,12 @@ canopyLeafMat.onBeforeCompile = shader => {
   shader.uniforms.uLeafWindTime = { value: 0 };
   shader.vertexShader = shader.vertexShader.replace("#include <common>", "#include <common>\nuniform float uLeafWindTime;");
   shader.vertexShader = shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
-    float leafWind = sin(uLeafWindTime * 0.8 + instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.13);
-    transformed.x += leafWind * 0.025 * (position.y + 0.5);
-    transformed.z += cos(uLeafWindTime * 0.63 + instanceMatrix[3].z * 0.11) * 0.012 * (position.y + 0.5);`);
+    float leafPhase = uLeafWindTime * 0.78 + instanceMatrix[3].x * 0.17 + instanceMatrix[3].z * 0.13;
+    float leafGust = 0.72 + 0.28 * sin(uLeafWindTime * 0.21 + instanceMatrix[3].x * 0.025);
+    float leafWind = sin(leafPhase) * leafGust;
+    float leafTip = max(position.y + 0.5, 0.0);
+    transformed.x += leafWind * 0.038 * leafTip;
+    transformed.z += cos(uLeafWindTime * 0.63 + instanceMatrix[3].z * 0.11 + position.y * 1.8) * 0.019 * leafTip;`);
   canopyLeafMat.userData.windShader = shader;
 };
 canopyLeafMat.customProgramCacheKey = () => "jungle-natural-leaf-wind-v3";
@@ -841,9 +844,11 @@ grassMaterial.onBeforeCompile = shader => {
     `#include <begin_vertex>
     #ifdef USE_INSTANCING
       float grassPhase = uGrassTime * 1.55 + instanceMatrix[3].x * 0.31 + instanceMatrix[3].z * 0.27;
-      float grassBend = sin(grassPhase) * 0.11 * max(position.y, 0.0);
+      float grassGust = 0.72 + 0.28 * sin(uGrassTime * 0.24 + instanceMatrix[3].x * 0.04);
+      float bladeTip = max(position.y, 0.0);
+      float grassBend = sin(grassPhase) * 0.14 * grassGust * bladeTip;
       transformed.x += grassBend;
-      transformed.z += cos(grassPhase * 0.83) * 0.045 * max(position.y, 0.0);
+      transformed.z += cos(grassPhase * 0.83 + position.y * 2.0) * 0.065 * grassGust * bladeTip;
     #endif`
   );
   grassMaterial.userData.windShader = shader;
@@ -2190,8 +2195,9 @@ function animate(now = 0) {
     tree.rotation.x = Math.cos(elapsed * (0.53 + windStrength * 0.14) + tree.userData.windPhase * 1.3) * tree.userData.windAmount * 0.42 * windStrength;
   }
   for (const fern of fernColonies.children) {
-    fern.rotation.x = Math.sin(elapsed * (1.05 + windStrength * 0.22) + fern.userData.windPhase) * fern.userData.windAmount * windStrength;
-    fern.rotation.z = Math.cos(elapsed * (0.82 + windStrength * 0.18) + fern.userData.windPhase) * fern.userData.windAmount * 0.7 * windStrength;
+    const fernGust = 0.78 + 0.22 * Math.sin(elapsed * 0.24 + fern.userData.windPhase * 1.7);
+    fern.rotation.x = Math.sin(elapsed * (1.05 + windStrength * 0.22) + fern.userData.windPhase) * fern.userData.windAmount * windStrength * fernGust;
+    fern.rotation.z = Math.cos(elapsed * (0.82 + windStrength * 0.18) + fern.userData.windPhase) * fern.userData.windAmount * 0.7 * windStrength * fernGust;
   }
   // Water shader and drifting ripple rings animate together along the stream.
   waterUniforms.uTime.value = elapsed;
