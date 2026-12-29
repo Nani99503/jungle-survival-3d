@@ -331,41 +331,55 @@ enableAoUv(rock.geometry);
   rock.position.set(x,heightAt(x,z)+0.12,z); rock.rotation.set(rand()*0.35,rand()*Math.PI,rand()*0.25); rock.scale.y=0.55+rand()*0.45; rock.castShadow=false; rock.receiveShadow=false; scene.add(rock);
 }
 
-// Natural grass clumps: crossed, gently curved blades instead of hundreds of dark cone spikes.
+// Dense, fine tropical grass tufts with individually curved, tapered blades.
 const grassGeometry = new THREE.BufferGeometry();
-const bladePositions = [], bladeIndices = [];
-for (let blade = 0; blade < 3; blade++) {
-  const angle = blade * Math.PI / 3;
-  const dx = Math.cos(angle) * 0.105, dz = Math.sin(angle) * 0.105;
-  const base = blade * 6;
-  bladePositions.push(
-    -dx,0,-dz, dx,0,dz,
-    -dx*0.62,0.22,-dz*0.62, dx*0.62,0.22,dz*0.62,
-    -dx*0.12,0.43,-dz*0.12, dx*0.12,0.43,dz*0.12
-  );
-  bladeIndices.push(base,base+1,base+2, base+1,base+3,base+2, base+2,base+3,base+4, base+3,base+5,base+4);
+const bladePositions = [], bladeUvs = [], bladeIndices = [];
+let grassVertex = 0;
+for (let blade = 0; blade < 8; blade++) {
+  const angle = blade * 2.399 + rand() * 0.24;
+  const height = 0.34 + rand() * 0.48;
+  const spread = 0.045 + rand() * 0.12;
+  const bend = (rand() - 0.5) * 0.22;
+  const dx = Math.cos(angle), dz = Math.sin(angle);
+  const width = 0.018 + rand() * 0.014;
+  const base = grassVertex;
+  for (let row = 0; row <= 4; row++) {
+    const t = row / 4;
+    const taper = Math.pow(1 - t, 0.82);
+    const side = width * taper;
+    const outward = spread * t + bend * t * t;
+    const cx = dx * outward, cz = dz * outward;
+    const cy = height * t;
+    bladePositions.push(cx-dz*side,cy,cz+dx*side, cx+dz*side,cy,cz-dx*side);
+    bladeUvs.push(0,t,1,t);
+    if (row < 4) {
+      const b = base + row * 2;
+      bladeIndices.push(b,b+1,b+2,b+1,b+3,b+2);
+    }
+  }
+  grassVertex += 10;
 }
 grassGeometry.setAttribute("position",new THREE.Float32BufferAttribute(bladePositions,3));
-grassGeometry.setAttribute("uv",new THREE.Float32BufferAttribute([0,0,1,0,0.28,0.5,0.72,0.5,0.48,1,0.52,1],2));
+grassGeometry.setAttribute("uv",new THREE.Float32BufferAttribute(bladeUvs,2));
 grassGeometry.setIndex(bladeIndices);
 grassGeometry.computeVertexNormals();
-// Fine procedural grass texture with blade streaks and subtle color breakup.
+// Layered green variation and fine blade streaks in the procedural grass atlas.
 function makeGrassTexture(){
-  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");
-  g.fillStyle="#6d8c43";g.fillRect(0,0,256,512);
+  const c=document.createElement("canvas");c.width=512;c.height=512;const g=c.getContext("2d");
+  const grad=g.createLinearGradient(0,0,512,512);grad.addColorStop(0,"#344f27");grad.addColorStop(.48,"#789348");grad.addColorStop(1,"#b1ad65");g.fillStyle=grad;g.fillRect(0,0,512,512);
   let q=78123;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
-  for(let i=0;i<950;i++){
-    const x=rnd()*256,y=rnd()*512,w=1+rnd()*4,h=35+rnd()*170;
-    g.strokeStyle=["rgba(24,65,28,.48)","rgba(168,190,91,.42)","rgba(205,196,111,.25)"][Math.floor(rnd()*3)];
-    g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+(rnd()-.5)*20,y-h*.55,x+(rnd()-.5)*28,y-h);g.stroke();
+  for(let i=0;i<1900;i++){
+    const x=rnd()*512,y=rnd()*512,h=24+rnd()*190;
+    g.strokeStyle=["rgba(20,48,20,.42)","rgba(154,185,83,.48)","rgba(207,197,112,.28)","rgba(53,91,37,.38)"][Math.floor(rnd()*4)];
+    g.lineWidth=.5+rnd()*2.2;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+(rnd()-.5)*15,y-h*.5,x+(rnd()-.5)*22,y-h);g.stroke();
   }
   const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
 }
 const grassTexture=makeGrassTexture();
 const grassHeight=makeHeightTexture(grassTexture,0.34);
-const grassMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, map:grassTexture, bumpMap:grassHeight, bumpScale:0.018, roughness:0.96, side:THREE.DoubleSide });
+const grassMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, map:grassTexture, bumpMap:grassHeight, bumpScale:0.012, roughness:0.94, side:THREE.DoubleSide });
 addFoliageWind(grassMaterial, 0.24, 1.15);
-const grassCount = 9000;
+const grassCount = 14000;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
 const grassDummy = new THREE.Object3D();
 const grassColor = new THREE.Color();
@@ -375,7 +389,7 @@ for (let i = 0; i < grassCount; i++) {
   if (Math.abs(x - 10) < 13 && Math.abs(z + 35) < 9) { grassDummy.position.set(1000, -100, 1000); }
   else { grassDummy.position.set(x, heightAt(x,z), z); }
   grassDummy.rotation.set(0,rand()*Math.PI*2,(rand()-0.5)*0.16);
-  const scale = 0.62 + rand() * 0.58;
+  const scale = 0.72 + rand() * 0.62;
   grassDummy.scale.set(scale,scale,scale);
   grassDummy.updateMatrix();
   grass.setMatrixAt(i, grassDummy.matrix);
