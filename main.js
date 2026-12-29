@@ -262,6 +262,10 @@ const soilPBR=makePBRCompanions(soilHeight,soilTexture,2.8);
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, normalMap:soilPBR.normalMap, normalScale:new THREE.Vector2(0.42,0.42), roughnessMap:soilPBR.roughnessMap, aoMap:soilPBR.aoMap, aoMapIntensity:0.55, bumpMap:soilHeight, bumpScale:0.045, vertexColors:true, roughness:0.94, envMapIntensity:0.32 }));
 ground.receiveShadow = true; scene.add(ground);
 
+// Seeded random generator must be initialized before any procedural river/forest props use it.
+let seed = 92741;
+function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+
 const waterGeometry = new THREE.PlaneGeometry(22, 13, 112, 72);
 // Darker river colour and high-resolution planar reflections give the water more visual depth.
 const water = new Reflector(waterGeometry, { clipBias:0.0015, textureWidth:1024, textureHeight:1024, color:0x456e70 });
@@ -412,8 +416,6 @@ const canopyLeafTexture=makeCanopyLeafTexture();
 const canopyLeafHeight=makeHeightTexture(canopyLeafTexture,0.48);
 const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshPhysicalMaterial({ color, map:canopyLeafTexture, bumpMap:canopyLeafHeight, bumpScale:0.018, roughness:0.9, sheen:0.12, sheenColor:0x78965a, sheenRoughness:0.96, envMapIntensity:0.28, side:THREE.DoubleSide }));
 leafMats.forEach((material) => addFoliageWind(material, 0.16, 0.82));
-let seed = 92741;
-function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
 const animatedTrees = [];
 for (let i = 0; i < 82; i++) {
   const a = rand() * Math.PI * 2, r = 13 + rand() * 91;
