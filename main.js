@@ -261,6 +261,10 @@ survivorLoader.load(
       }
     });
     survivorAssetRoot.add(model);
+    // A detailed GLB must remain visible even when it has no embedded animation.
+    // Hide the primitive placeholder as soon as the real model has loaded.
+    player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
+    survivorAssetRoot.visible = true;
     if (gltf.animations && gltf.animations.length) {
       survivorMixer = new THREE.AnimationMixer(model);
       const clips = gltf.animations;
@@ -275,13 +279,12 @@ survivorLoader.load(
       if (jump) survivorActions.jump = survivorMixer.clipAction(jump);
       activeSurvivorAction = survivorActions.idle;
       activeSurvivorAction.play();
-      player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
       survivorModelReady = true;
-      if (hint) hint.textContent = "ANIMATED SURVIVOR LOADED · DRAG TO LOOK · PAD TO MOVE";
+      if (hint) hint.textContent = "DETAILED ANIMATED SURVIVOR LOADED · DRAG TO LOOK · PAD TO MOVE";
     } else {
-      // A static GLB must not replace the animated built-in character.
-      survivorAssetRoot.visible = false;
-      if (hint) hint.textContent = "MODEL HAS NO ANIMATION CLIPS · USING ANIMATED SURVIVOR";
+      // Keep the detailed static model visible; procedural player motion still works.
+      survivorModelReady = true;
+      if (hint) hint.textContent = "DETAILED SURVIVOR LOADED · PROCEDURAL MOVEMENT ENABLED";
     }
   },
   undefined,
