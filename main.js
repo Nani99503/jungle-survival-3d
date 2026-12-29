@@ -113,6 +113,42 @@ const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 48, 32), skyMateria
 skyDome.renderOrder = -1000;
 scene.add(skyDome);
 
+// Lightweight night sky: fixed star points and a softly glowing moon.
+const starPositions = [];
+for (let i = 0; i < 260; i++) {
+  const y = 0.12 + Math.random() * 0.86;
+  const angle = Math.random() * Math.PI * 2;
+  const ring = Math.sqrt(1 - y * y);
+  starPositions.push(Math.cos(angle) * ring * 218, y * 218, Math.sin(angle) * ring * 218);
+}
+const starGeometry = new THREE.BufferGeometry();
+starGeometry.setAttribute("position", new THREE.Float32BufferAttribute(starPositions, 3));
+const starMaterial = new THREE.PointsMaterial({
+  color: 0xdce8ff, size: isMobileDevice ? 1.05 : 1.35,
+  sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false
+});
+const nightStars = new THREE.Points(starGeometry, starMaterial);
+nightStars.frustumCulled = false;
+nightStars.renderOrder = -999;
+scene.add(nightStars);
+
+const moonMaterial = new THREE.MeshBasicMaterial({
+  color: 0xdce6ff, transparent: true, opacity: 0,
+  fog: false, depthWrite: false
+});
+const moon = new THREE.Mesh(new THREE.SphereGeometry(4.2, 20, 16), moonMaterial);
+moon.renderOrder = -998;
+scene.add(moon);
+const moonGlow = new THREE.Mesh(
+  new THREE.SphereGeometry(6.2, 16, 12),
+  new THREE.MeshBasicMaterial({ color: 0x819bd0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })
+);
+moonGlow.renderOrder = -999;
+scene.add(moonGlow);
+const moonLight = new THREE.DirectionalLight(0x9eb9f0, 0);
+moonLight.castShadow = false;
+scene.add(moonLight);
+
 const viewWidth = mount.clientWidth || innerWidth;
 const viewHeight = mount.clientHeight || innerHeight;
 const camera = new THREE.PerspectiveCamera(70, viewWidth / viewHeight, 0.1, 500);
@@ -3427,6 +3463,18 @@ function animate(now = 0) {
     dayClockLabel.textContent = "DAY 01 · " + String(hh % 12 || 12).padStart(2,"0") + ":" + String(mm).padStart(2,"0") + (hh < 12 ? " AM" : " PM");
   }
   skyUniforms.uDaylight.value = THREE.MathUtils.damp(skyUniforms.uDaylight.value, daylight, 0.65, dt);
+  // Fade stars and moon in naturally after sunset; keep moon lighting shadow-free for mobile.
+  const nightVisibility = THREE.MathUtils.smoothstep(nightFactor, 0.12, 0.82);
+  starMaterial.opacity = THREE.MathUtils.damp(starMaterial.opacity, nightVisibility * 0.92, 0.55, dt);
+  moonMaterial.opacity = THREE.MathUtils.damp(moonMaterial.opacity, nightVisibility * 0.92, 0.5, dt);
+  moonGlow.material.opacity = THREE.MathUtils.damp(moonGlow.material.opacity, nightVisibility * 0.12, 0.5, dt);
+  const moonAngle = sunAngle + Math.PI;
+  const moonDirection = new THREE.Vector3(Math.cos(moonAngle) * 0.72, Math.max(0.08, Math.sin(moonAngle)), -0.46).normalize();
+  moon.position.set(player.x + moonDirection.x * 190, player.y + 0 + moonDirection.y * 190, player.z + moonDirection.z * 190);
+  moonGlow.position.copy(moon.position);
+  moonLight.position.set(player.x + moonDirection.x * 65, 20 + moonDirection.y * 55, player.z + moonDirection.z * 65);
+  moonLight.intensity = THREE.MathUtils.damp(moonLight.intensity, nightVisibility * 0.42, 0.7, dt);
+  if (baseHemisphere) baseHemisphere.groundColor.lerp(new THREE.Color(0x111a2a), 1 - Math.exp(-0.55 * nightVisibility * dt));
   skyUniforms.uSunWarmth.value = THREE.MathUtils.damp(skyUniforms.uSunWarmth.value, sunriseSunset, 0.8, dt);
   const sunAngle = dayCycle.phase - Math.PI * 0.5;
   sun.position.set(player.x - Math.cos(sunAngle) * 55, 8 + Math.max(0,sunHeight) * 58, player.z + 24);
