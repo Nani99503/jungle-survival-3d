@@ -90,6 +90,43 @@ function makeSoilTexture(){
 }
 const soilTexture=makeSoilTexture();
 const soilHeight=makeHeightTexture(soilTexture,0.72);
+
+function makePBRCompanions(heightTexture, albedoTexture, strength = 2.2) {
+  const size=512;
+  const source=document.createElement("canvas");source.width=source.height=size;
+  const sg=source.getContext("2d",{willReadFrequently:true});
+  sg.drawImage(heightTexture.image,0,0,size,size);
+  const src=sg.getImageData(0,0,size,size).data;
+  const albedo=document.createElement("canvas");albedo.width=albedo.height=size;
+  const ag=albedo.getContext("2d",{willReadFrequently:true});
+  ag.drawImage(albedoTexture.image,0,0,size,size);
+  const alb=ag.getImageData(0,0,size,size).data;
+  const normalCanvas=document.createElement("canvas");normalCanvas.width=normalCanvas.height=size;
+  const roughCanvas=document.createElement("canvas");roughCanvas.width=roughCanvas.height=size;
+  const aoCanvas=document.createElement("canvas");aoCanvas.width=aoCanvas.height=size;
+  const ng=normalCanvas.getContext("2d"),rg=roughCanvas.getContext("2d"),og=aoCanvas.getContext("2d");
+  const ni=ng.createImageData(size,size),ri=rg.createImageData(size,size),oi=og.createImageData(size,size);
+  const sample=(x,y)=>src[(Math.max(0,Math.min(size-1,y))*size+Math.max(0,Math.min(size-1,x)))*4]/255;
+  for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+    const i=(y*size+x)*4;
+    const dx=(sample(x+1,y)-sample(x-1,y))*strength;
+    const dy=(sample(x,y+1)-sample(x,y-1))*strength;
+    const nx=-dx,ny=-dy,nz=1/Math.sqrt(nx*nx+ny*ny+1),len=Math.sqrt(nx*nx+ny*ny+1);
+    ni.data[i]=Math.round((nx/len*.5+.5)*255);
+    ni.data[i+1]=Math.round((ny/len*.5+.5)*255);
+    ni.data[i+2]=Math.round(nz*255);ni.data[i+3]=255;
+    const lum=(alb[i]*.299+alb[i+1]*.587+alb[i+2]*.114)/255;
+    const cavity=1-Math.min(1,Math.abs(dx)+Math.abs(dy));
+    const ao=Math.max(.48,Math.min(1,.76+lum*.16+cavity*.08));
+    oi.data[i]=oi.data[i+1]=oi.data[i+2]=Math.round(ao*255);oi.data[i+3]=255;
+    const rough=Math.max(.28,Math.min(1,.72+(1-lum)*.22+(1-cavity)*.12));
+    ri.data[i]=ri.data[i+1]=ri.data[i+2]=Math.round(rough*255);ri.data[i+3]=255;
+  }
+  ng.putImageData(ni,0,0);rg.putImageData(ri,0,0);og.putImageData(oi,0,0);
+  const makeMap=(canvas)=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.copy(albedoTexture.repeat);t.anisotropy=4;return t;};
+  return {normalMap:makeMap(normalCanvas),roughnessMap:makeMap(roughCanvas),aoMap:makeMap(aoCanvas)};
+}
+
 const soilPBR=makePBRCompanions(soilHeight,soilTexture,2.8);
 
 const ground = new THREE.Mesh(groundGeo, new THREE.MeshStandardMaterial({ color: 0xd5d0b5, map:soilTexture, normalMap:soilPBR.normalMap, normalScale:new THREE.Vector2(0.42,0.42), roughnessMap:soilPBR.roughnessMap, aoMap:soilPBR.aoMap, aoMapIntensity:0.55, bumpMap:soilHeight, bumpScale:0.045, vertexColors:true, roughness:0.94, envMapIntensity:0.32 }));
