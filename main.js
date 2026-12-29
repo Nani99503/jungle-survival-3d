@@ -758,6 +758,81 @@ for (let i = 0; i < grassCount; i++) {
   grass.setColorAt(i, grassColor);
 }
 grass.instanceMatrix.needsUpdate = true;
+
+// SMALL CITY ON THE EASTERN OUTSKIRTS: a low-rise edge district beyond the dense jungle.
+{
+  const cityX=82, cityZ=2;
+  const asphaltMat=new THREE.MeshStandardMaterial({color:0x303735,roughness:0.94});
+  const road=new THREE.Mesh(new THREE.PlaneGeometry(72,7),asphaltMat);
+  road.rotation.x=-Math.PI/2;road.position.set(72,heightAt(72,cityZ)+0.035,cityZ);scene.add(road);
+  const shoulderMat=new THREE.MeshStandardMaterial({color:0x777567,roughness:1});
+  for(const side of [-1,1]){
+    const shoulder=new THREE.Mesh(new THREE.PlaneGeometry(72,1.25),shoulderMat);
+    shoulder.rotation.x=-Math.PI/2;shoulder.position.set(72,heightAt(72,cityZ+side*4.05)+0.02,cityZ+side*4.05);scene.add(shoulder);
+  }
+  const lineMat=new THREE.MeshBasicMaterial({color:0xd7c99a});
+  for(let x=39;x<108;x+=8){
+    const dash=new THREE.Mesh(new THREE.PlaneGeometry(3.2,0.13),lineMat);
+    dash.rotation.x=-Math.PI/2;dash.position.set(x,heightAt(x,cityZ)+0.065,cityZ);scene.add(dash);
+  }
+  const facades=[0xaaa99b,0xb7aa94,0x8f9b98,0xc0b8a5,0x9caaa5,0xb5b1a2];
+  const windowMats=[
+    new THREE.MeshStandardMaterial({color:0x263d48,roughness:0.3,metalness:0.12,emissive:0x101d25}),
+    new THREE.MeshStandardMaterial({color:0x78918e,roughness:0.28,metalness:0.18})
+  ];
+  const roofMat=new THREE.MeshStandardMaterial({color:0x555b57,roughness:0.9});
+  const buildingSpecs=[
+    [59,-15,7,9,8],[66,15,8,12,9],[76,-18,10,15,10],[80,17,9,11,8],
+    [91,-15,11,19,12],[96,13,9,14,10],[105,-4,8,10,9],[108,19,7,8,8],
+    [73,1,8,8,8],[87,5,10,25,11]
+  ];
+  for(let bi=0;bi<buildingSpecs.length;bi++){
+    const [x,z,w,h,d]=buildingSpecs[bi],base=heightAt(x,z);
+    const group=new THREE.Group();
+    const facade=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshStandardMaterial({color:facades[bi%facades.length],roughness:0.88}));
+    facade.position.y=h/2;facade.castShadow=true;facade.receiveShadow=true;group.add(facade);
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(w+0.18,0.22,d+0.18),roofMat);
+    roof.position.y=h+0.11;roof.castShadow=true;group.add(roof);
+    // Repeated inset-looking window panels on each visible facade.
+    const cols=Math.max(2,Math.floor(w/2.1)),rows=Math.max(2,Math.floor(h/2.5));
+    for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+      const wx=-w/2+(col+0.5)*w/cols,wy=1.05+row*2.15;
+      if(wy>h-0.65)continue;
+      const win=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(0.82,w/cols*0.58),0.95),windowMats[(bi+row+col)%2]);
+      win.position.set(wx,wy,d/2+0.012);group.add(win);
+      const sideWin=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(0.82,d/Math.max(2,Math.floor(d/2))*0.58),0.95),windowMats[(bi+row+col+1)%2]);
+      sideWin.rotation.y=Math.PI/2;sideWin.position.set(w/2+0.012,wy,-d/2+(col%Math.max(2,Math.floor(d/2))+0.5)*2);group.add(sideWin);
+    }
+    // Small rooftop water tank / utility room gives the skyline a lived-in silhouette.
+    if(bi%3===0){
+      const utility=new THREE.Mesh(new THREE.BoxGeometry(w*.32,1.05,d*.3),roofMat);
+      utility.position.set(w*.2,h+.72,-d*.16);group.add(utility);
+    }
+    group.position.set(x,base,z);scene.add(group);
+  }
+  // Street lamps and roadside trees mark the transition from forest to town.
+  const poleMat=new THREE.MeshStandardMaterial({color:0x343c3a,metalness:0.62,roughness:0.42});
+  const lampMat=new THREE.MeshStandardMaterial({color:0xe7d9a9,emissive:0x8b7444,emissiveIntensity:0.28});
+  for(let i=0;i<6;i++){
+    const x=43+i*11,z=cityZ+(i%2?5.25:-5.25),y=heightAt(x,z);
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,4.4,8),poleMat);
+    pole.position.set(x,y+2.2,z);scene.add(pole);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.85,.07,.07),poleMat);
+    arm.position.set(x+.35,y+4.25,z);scene.add(arm);
+    const lamp=new THREE.Mesh(new THREE.BoxGeometry(.38,.12,.22),lampMat);
+    lamp.position.set(x+.72,y+4.18,z);scene.add(lamp);
+  }
+  // A few small roadside trees soften the hard boundary between buildings and forest.
+  const vergeMat=new THREE.MeshStandardMaterial({color:0x42613a,roughness:0.95});
+  for(let i=0;i<7;i++){
+    const x=48+i*8,z=i%2?8.1:-8.1,y=heightAt(x,z);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.12,.2,2.4,8),trunkMat);
+    trunk.position.set(x,y+1.2,z);scene.add(trunk);
+    const crown=new THREE.Mesh(new THREE.SphereGeometry(1.25,12,9),vergeMat);
+    crown.position.set(x,y+3,z);crown.scale.set(1.05,1.2,1);scene.add(crown);
+  }
+}
+
 if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
 grass.receiveShadow = false;
 scene.add(grass);
