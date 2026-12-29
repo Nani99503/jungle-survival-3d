@@ -17,29 +17,32 @@ scene.fog = new THREE.Fog(0x9db8a0, 55, 210);
 
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.15));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.shadowMap.autoUpdate = true;
 renderer.setClearColor(0x9db8a0, 1);
 renderer.info.autoReset = true;
 renderer.shadowMap.enabled = true; // High-quality directional shadows for the desktop graphics preset.
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMappingExposure = 1.02;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 mount.appendChild(renderer.domElement);
 
-const hemi = new THREE.HemisphereLight(0xc9e4f3, 0x27351f, 1.05);
+const hemi = new THREE.HemisphereLight(0xc9e4f3, 0x27351f, 1.2);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(0xffe6c2, 2.65);
-sun.position.set(-35, 55, 25);
+const sun = new THREE.DirectionalLight(0xffe6c2, 2.9);
+sun.position.set(-35, 55, 25);\nsun.target.position.set(0,0,0);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(3072, 3072);
 sun.shadow.bias = -0.00008;
 sun.shadow.normalBias = 0.018;
 sun.shadow.camera.left = -48; sun.shadow.camera.right = 48;
 sun.shadow.camera.top = 48; sun.shadow.camera.bottom = -48;
 sun.shadow.camera.near = 1; sun.shadow.camera.far = 125;
-sun.shadow.radius = 5;
+sun.shadow.radius = 4;
+sun.shadow.autoUpdate = true;
 sun.target.position.set(0,0,0);
 scene.add(sun,sun.target);
 renderer.toneMappingExposure = 0.92;
@@ -58,7 +61,7 @@ function heightAt(x,z){
     + Math.sin(x*0.16+Math.cos(z*0.11))*0.28
     + Math.cos(z*0.19-x*0.07)*0.18;
 }
-const groundGeo = new THREE.PlaneGeometry(220, 220, 220, 220);
+const groundGeo = new THREE.PlaneGeometry(220, 220, 300, 300);
 groundGeo.rotateX(-Math.PI / 2);
 const pos = groundGeo.attributes.position;
 const groundColors = [];
@@ -220,32 +223,40 @@ for (let i = 0; i < 82; i++) {
     branch.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), delta.normalize());
     branch.castShadow = true; branch.receiveShadow = true; tree.add(branch);
   }
-  // Dense layered leaf clusters create a broken, natural canopy silhouette.
+  // One consolidated canopy batch per tree: hundreds of individually posed leaves,
+  // but far fewer draw calls than separate cluster meshes.
+  const leafBatch = new THREE.InstancedMesh(leafGeo, leafMats[0], 306);
+  const leafDummy = new THREE.Object3D();
+  let leafIndex = 0;
   for (let cluster = 0; cluster < 9; cluster++) {
     const centerAngle = cluster * 2.399;
     const ring = cluster === 0 ? 0 : 0.72 + rand() * 0.68;
     const center = new THREE.Vector3(Math.cos(centerAngle)*ring, 3.2+(cluster%4)*0.62, Math.sin(centerAngle)*ring);
-    const leafBatch = new THREE.InstancedMesh(leafGeo, leafMats[Math.floor(rand()*leafMats.length)], 34);
-    const leafDummy = new THREE.Object3D();
-    for (let leafIndex = 0; leafIndex < 34; leafIndex++) {
-      const azimuth = rand()*Math.PI*2;
-      const elevation = (rand()-0.38)*1.35;
-      const radius = 0.18+rand()*0.72;
-      leafDummy.position.set(
-        center.x+Math.cos(azimuth)*radius,
-        center.y+Math.sin(elevation)*radius,
-        center.z+Math.sin(azimuth)*radius
-      );
-      leafDummy.rotation.set(-0.45+rand()*0.9, azimuth, (rand()-0.5)*0.8);
-      const size = 0.62+rand()*0.72;
+    for (let localLeaf = 0; localLeaf < 34; localLeaf++) {
+      const azimuth = rand()*Math.PI*2, elevation = (rand()-0.38)*1.35, radius = 0.18+rand()*0.72;
+      leafDummy.position.set(center.x+Math.cos(azimuth)*radius,center.y+Math.sin(elevation)*radius,center.z+Math.sin(azimuth)*radius);
+      leafDummy.rotation.set(-0.45+rand()*0.9,azimuth,(rand()-0.5)*0.8);
+      const size=0.62+rand()*0.72;
       leafDummy.scale.set(size,size*(0.8+rand()*0.45),size);
-      leafDummy.updateMatrix();
-      leafBatch.setMatrixAt(leafIndex,leafDummy.matrix);
+      leafDummy.updateMatrix(); leafBatch.setMatrixAt(leafIndex,leafDummy.matrix);
       leafBatch.setColorAt(leafIndex,new THREE.Color().setHSL(0.25+rand()*0.08,0.42+rand()*0.22,0.27+rand()*0.2));
+      leafIndex++;
     }
-    leafBatch.instanceMatrix.needsUpdate = true;
-    if (leafBatch.instanceColor) leafBatch.instanceColor.needsUpdate = true;
-    leafBatch.castShadow = true; leafBatch.receiveShadow = true; tree.add(leafBatch);
+  }
+  leafBatch.instanceMatrix.needsUpdate=true;
+  if(leafBatch.instanceColor)leafBatch.instanceColor.needsUpdate=true;
+  leafBatch.castShadow=true;leafBatch.receiveShadow=true;tree.add(leafBatch);
+  // Thin hanging lianas add vertical detail and depth beneath the canopy.
+  for(let vineIndex=0;vineIndex<3;vineIndex++){
+    const va=vineIndex*Math.PI*2/3+rand()*0.5, vr=0.65+rand()*0.45;
+    const points=[
+      new THREE.Vector3(Math.cos(va)*vr,4.9,Math.sin(va)*vr),
+      new THREE.Vector3(Math.cos(va)*vr*1.15,3.9,Math.sin(va)*vr*1.15),
+      new THREE.Vector3(Math.cos(va+0.12)*vr,2.8-rand()*0.45,Math.sin(va+0.12)*vr)
+    ];
+    const vineCurve=new THREE.CatmullRomCurve3(points);
+    const vine=new THREE.Mesh(new THREE.TubeGeometry(vineCurve,12,0.018,5,false),new THREE.MeshStandardMaterial({color:0x344d28,roughness:0.96}));
+    vine.castShadow=true;tree.add(vine);
   }
   tree.position.set(x, y, z); tree.rotation.y = rand() * Math.PI * 2; tree.scale.setScalar(0.75 + rand() * 0.8); scene.add(tree); animatedTrees.push({ tree, phase: rand() * Math.PI * 2, sway: 0.012 + rand() * 0.018 });
 }
