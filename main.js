@@ -2606,6 +2606,82 @@ function updateJungleAudio(elapsed) {
   }
 }
 
+// Distant procedural lightning: lightweight line geometry and a brief scene-wide flash.
+const lightningMaterial = new THREE.LineBasicMaterial({
+  color: 0xd8edff, transparent: true, opacity: 0.0, depthWrite: false
+});
+const lightningPoints = [
+  new THREE.Vector3(0, 34, 0), new THREE.Vector3(-1.2, 29, 0.4),
+  new THREE.Vector3(-0.3, 25, 0.8), new THREE.Vector3(-2.0, 20, 1.1),
+  new THREE.Vector3(-1.5, 15, 1.4), new THREE.Vector3(-3.2, 10, 1.8),
+  new THREE.Vector3(-1.5, 25, 0.8), new THREE.Vector3(1.3, 21, 1.0),
+  new THREE.Vector3(1.0, 18, 1.4)
+];
+const lightningGeometry = new THREE.BufferGeometry().setFromPoints(lightningPoints);
+const lightningBolt = new THREE.LineSegments(lightningGeometry, lightningMaterial);
+lightningBolt.visible = false;
+lightningBolt.frustumCulled = false;
+scene.add(lightningBolt);
+const lightningFlash = new THREE.PointLight(0xc9e5ff, 0, 95, 1.6);
+scene.add(lightningFlash);
+let nextLightningAt = 7;
+let lightningFlashEnd = 0;
+let nextThunderAt = 0;
+let lightningStrikeX = 0;
+let lightningStrikeZ = 0;
+function triggerThunder() {
+  if (!soundEnabled || !jungleAudio) return;
+  const { ctx, master } = jungleAudio;
+  const now = ctx.currentTime;
+  const buffer = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 2.4), ctx.sampleRate);
+  const data = buffer.getChannelData(0);
+  for (let i = 0; i < data.length; i++) {
+    const fade = Math.pow(1 - i / data.length, 2.2);
+    data[i] = (Math.random() * 2 - 1) * fade * 0.7;
+  }
+  const source = ctx.createBufferSource();
+  source.buffer = buffer;
+  const low = ctx.createBiquadFilter();
+  low.type = "lowpass";
+  low.frequency.value = 125;
+  const rumble = ctx.createGain();
+  rumble.gain.setValueAtTime(0.0001, now);
+  rumble.gain.exponentialRampToValueAtTime(0.22, now + 0.12);
+  rumble.gain.exponentialRampToValueAtTime(0.0001, now + 2.3);
+  source.connect(low).connect(rumble).connect(master);
+  source.start(now);
+}
+function updateLightning(elapsed) {
+  if (weatherModeIndex !== 2) {
+    lightningBolt.visible = false;
+    lightningMaterial.opacity = 0;
+    lightningFlash.intensity = 0;
+    return;
+  }
+  if (elapsed >= nextLightningAt) {
+    nextLightningAt = elapsed + 5.5 + Math.random() * 9.5;
+    lightningFlashEnd = elapsed + 0.16 + Math.random() * 0.09;
+    lightningStrikeX = player.x + (Math.random() - 0.5) * 65;
+    lightningStrikeZ = player.z - 42 - Math.random() * 32;
+    lightningBolt.position.set(lightningStrikeX, terrainHeight(lightningStrikeX, lightningStrikeZ), lightningStrikeZ);
+    lightningBolt.rotation.y = Math.random() * 0.5 - 0.25;
+    lightningBolt.visible = true;
+    lightningMaterial.opacity = 0.95;
+    lightningFlash.position.set(lightningStrikeX, 20, lightningStrikeZ);
+    lightningFlash.intensity = 5.5;
+    nextThunderAt = elapsed + 0.65 + Math.random() * 1.1;
+  }
+  if (lightningBolt.visible && elapsed > lightningFlashEnd) {
+    lightningBolt.visible = false;
+    lightningMaterial.opacity = 0;
+    lightningFlash.intensity = 0;
+  }
+  if (nextThunderAt > 0 && elapsed >= nextThunderAt) {
+    triggerThunder();
+    nextThunderAt = 0;
+  }
+}
+
 const weatherModes = ["CLEAR", "RAIN", "STORM"];
 let weatherModeIndex = 0;
 let windStrength = 1;
@@ -2895,6 +2971,7 @@ function animate(now = 0) {
   lastFrameTime = now;
   const elapsed = clock.getElapsedTime();
   updateJungleAudio(elapsed);
+  updateLightning(elapsed);
   // Birds glide in a loose formation and flap gently above the moving player.
   for(const item of flockBirds){
     const angle=elapsed*item.speed+item.phase;
