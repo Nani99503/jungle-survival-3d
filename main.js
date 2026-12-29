@@ -142,6 +142,15 @@ sun.shadow.camera.far = 150;
 sun.shadow.bias = -0.00022;
 sun.shadow.normalBias = 0.035;
 sun.shadow.radius = isMobileDevice ? 3 : 5;
+// Stable cinematic shadow tuning: tighter camera bounds retain useful detail
+// around the playable jungle while a soft fill prevents crushed dark foliage.
+sun.shadow.camera.left = -38; sun.shadow.camera.right = 38;
+sun.shadow.camera.top = 38; sun.shadow.camera.bottom = -38;
+sun.shadow.autoUpdate = true;
+const jungleFill = new THREE.DirectionalLight(0x9bb8a0, isMobileDevice ? 0.28 : 0.34);
+jungleFill.position.set(24, 18, -30);
+jungleFill.castShadow = false;
+scene.add(jungleFill);
 scene.add(sun);
 const baseSunIntensity = sun.intensity;
 const baseHemisphere = scene.children.find(object => object.isHemisphereLight);
