@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
 
 const mount = document.querySelector("#scene");
 const loading = document.querySelector("#loading");
@@ -13,7 +14,9 @@ scene.fog = new THREE.Fog(0x9db8a0, 42, 175);
 
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 260);
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.35));
+renderer.setClearColor(0x9db8a0, 1);
+renderer.info.autoReset = true;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -25,7 +28,9 @@ scene.add(new THREE.HemisphereLight(0xd8edff, 0x34452b, 1.55));
 const sun = new THREE.DirectionalLight(0xffedce, 2.2);
 sun.position.set(-35, 55, 25);
 sun.castShadow = true;
-sun.shadow.mapSize.set(1024, 1024);
+sun.shadow.mapSize.set(768, 768);
+sun.shadow.bias = -0.00012;
+sun.shadow.normalBias = 0.025;
 sun.shadow.camera.left = -65; sun.shadow.camera.right = 65;
 sun.shadow.camera.top = 65; sun.shadow.camera.bottom = -65;
 scene.add(sun);
@@ -224,6 +229,46 @@ const mouth=new THREE.Mesh(new THREE.BoxGeometry(0.13,0.018,0.018),detailMat);
 mouth.position.set(0,-0.17,0.302);faceGroup.add(mouth);
 const hairFront=new THREE.Mesh(new THREE.SphereGeometry(0.34,14,10,0,Math.PI*2,0,Math.PI*0.42),new THREE.MeshStandardMaterial({color:0x211e19,roughness:0.96}));
 hairFront.position.set(0,0.17,0.035);hairFront.scale.set(1.08,0.82,1.05);faceGroup.add(hairFront);
+// Load a real textured GLB survivor instead of relying on the block-built placeholder.
+const survivorAssetRoot = new THREE.Group();
+player.add(survivorAssetRoot);
+const survivorLoader = new GLTFLoader();
+const survivorModelUrl = "https://cdn.mint.gg/owned-artifacts/345db537d9511721361ece8f359731975285020afc400473d4a92256a73449f1";
+let survivorModelReady = false;
+survivorLoader.load(
+  survivorModelUrl,
+  (gltf) => {
+    const model = gltf.scene;
+    const bounds = new THREE.Box3().setFromObject(model);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    bounds.getSize(size);
+    bounds.getCenter(center);
+    const scale = 1.78 / Math.max(size.y, 0.001);
+    model.scale.setScalar(scale);
+    model.position.set(-center.x * scale, -bounds.min.y * scale, -center.z * scale);
+    model.traverse((node) => {
+      if (node.isMesh) {
+        node.castShadow = true;
+        node.receiveShadow = true;
+        if (node.material) {
+          node.material.needsUpdate = true;
+          if ("roughness" in node.material && node.material.roughness == null) node.material.roughness = 0.82;
+        }
+      }
+    });
+    survivorAssetRoot.add(model);
+    // Keep the detailed procedural figure as a fallback only until the GLB arrives.
+    player.children.forEach((child) => { if (child !== survivorAssetRoot) child.visible = false; });
+    survivorModelReady = true;
+    if (hint) hint.textContent = "REALISTIC SURVIVOR MODEL LOADED · USE THE PAD OR WASD";
+  },
+  undefined,
+  (error) => {
+    console.warn("Survivor GLB could not be loaded; using built-in fallback model.", error);
+    if (hint) hint.textContent = "SURVIVOR MODEL OFFLINE · USING LOCAL FALLBACK";
+  }
+);
 const hairTuftGeo=new THREE.ConeGeometry(0.11,0.22,5);
 for(let i=0;i<5;i++){
  const tuft=new THREE.Mesh(hairTuftGeo,hairFront.material);
@@ -341,7 +386,12 @@ document.querySelector("#soundButton")?.addEventListener("click", e => { state.s
 document.querySelector("#actionButton")?.addEventListener("click", () => { if(hint) hint.textContent = "KEEP EXPLORING THE FOREST"; });
 document.querySelector("#gearButton")?.addEventListener("click", () => { sun.intensity = sun.intensity > 2 ? 1.2 : 2.2; });
 
-function resize(){ const w = mount.clientWidth || innerWidth, h = mount.clientHeight || innerHeight; camera.aspect = w/h; camera.updateProjectionMatrix(); renderer.setSize(w,h); }
+function resize(){
+  const w = mount.clientWidth || innerWidth, h = mount.clientHeight || innerHeight;
+  camera.aspect = w/h; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, w < 900 ? 1.2 : 1.5));
+  renderer.setSize(w,h);
+}
 addEventListener("resize", resize); resize();
 const clock = new THREE.Clock();
 const birds = [];
