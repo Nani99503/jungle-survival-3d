@@ -148,7 +148,25 @@ function addFoliageWind(material, strength = 0.12, frequency = 1.0) {
   material.customProgramCacheKey = () => "jungle-foliage-wind-v1-" + strength + "-" + frequency;
   return material;
 }
-const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, roughness: 0.88, envMapIntensity:0.22 }));
+// Procedural broadleaf atlas: layered leaf silhouettes, midribs and fine veins.
+function makeCanopyLeafTexture(){
+  const c=document.createElement("canvas");c.width=c.height=512;const g=c.getContext("2d");
+  g.fillStyle="#426b35";g.fillRect(0,0,512,512);
+  let q=41329;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
+  const greens=["#244b2b","#315d32","#47783b","#5c8742","#78964a","#385f30"];
+  for(let i=0;i<1050;i++){
+    const x=rnd()*512,y=rnd()*512,a=(rnd()-.5)*Math.PI,w=5+rnd()*13,h=11+rnd()*25;
+    g.save();g.translate(x,y);g.rotate(a);
+    g.fillStyle=greens[Math.floor(rnd()*greens.length)];g.beginPath();g.ellipse(0,0,w*.48,h*.5,0,0,Math.PI*2);g.fill();
+    g.strokeStyle="rgba(190,205,125,.34)";g.lineWidth=1;g.beginPath();g.moveTo(0,-h*.42);g.lineTo(0,h*.42);g.stroke();
+    for(let v=-1;v<=1;v++){g.beginPath();g.moveTo(0,v*h*.13);g.lineTo(v*w*.34,v*h*.13-h*.13);g.moveTo(0,v*h*.13);g.lineTo(-v*w*.34,v*h*.13+h*.13);g.stroke();}
+    g.restore();
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+const canopyLeafTexture=makeCanopyLeafTexture();
+const canopyLeafHeight=makeHeightTexture(canopyLeafTexture,0.48);
+const leafMats = [0x315c35, 0x3d7040, 0x527b3c, 0x294d32].map(color => new THREE.MeshStandardMaterial({ color, map:canopyLeafTexture, bumpMap:canopyLeafHeight, bumpScale:0.025, roughness:0.88, envMapIntensity:0.22, side:THREE.DoubleSide }));
 leafMats.forEach((material) => addFoliageWind(material, 0.16, 0.82));
 let seed = 92741;
 function rand(){ seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
@@ -196,9 +214,24 @@ for (let blade = 0; blade < 3; blade++) {
   bladeIndices.push(base,base+1,base+2, base+1,base+3,base+2, base+2,base+3,base+4, base+3,base+5,base+4);
 }
 grassGeometry.setAttribute("position",new THREE.Float32BufferAttribute(bladePositions,3));
+grassGeometry.setAttribute("uv",new THREE.Float32BufferAttribute([0,0,1,0,0.28,0.5,0.72,0.5,0.48,1,0.52,1],2));
 grassGeometry.setIndex(bladeIndices);
 grassGeometry.computeVertexNormals();
-const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x9bb66a, roughness: 1, side: THREE.DoubleSide });
+// Fine procedural grass texture with blade streaks and subtle color breakup.
+function makeGrassTexture(){
+  const c=document.createElement("canvas");c.width=256;c.height=512;const g=c.getContext("2d");
+  g.fillStyle="#6d8c43";g.fillRect(0,0,256,512);
+  let q=78123;const rnd=()=>{q=(q*16807)%2147483647;return(q-1)/2147483646;};
+  for(let i=0;i<950;i++){
+    const x=rnd()*256,y=rnd()*512,w=1+rnd()*4,h=35+rnd()*170;
+    g.strokeStyle=["rgba(24,65,28,.48)","rgba(168,190,91,.42)","rgba(205,196,111,.25)"][Math.floor(rnd()*3)];
+    g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+(rnd()-.5)*20,y-h*.55,x+(rnd()-.5)*28,y-h);g.stroke();
+  }
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.colorSpace=THREE.SRGBColorSpace;t.anisotropy=8;return t;
+}
+const grassTexture=makeGrassTexture();
+const grassHeight=makeHeightTexture(grassTexture,0.34);
+const grassMaterial = new THREE.MeshStandardMaterial({ color: 0xffffff, map:grassTexture, bumpMap:grassHeight, bumpScale:0.018, roughness:0.96, side:THREE.DoubleSide });
 addFoliageWind(grassMaterial, 0.24, 1.15);
 const grassCount = 3000;
 const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
