@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { BloomEffect, EffectComposer, EffectPass, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
+import { BloomEffect, BrightnessContrastEffect, EffectComposer, EffectPass, HueSaturationEffect, RenderPass, ToneMappingEffect, ToneMappingMode, VignetteEffect } from "postprocessing";
 
 const mount = document.querySelector("#scene");
 const waterVision = document.querySelector("#waterVision");
@@ -145,12 +145,16 @@ try {
     resolutionScale: isMobileDevice ? 0.45 : 0.7
   });
   const vignetteEffect = new VignetteEffect({ offset: 0.32, darkness: 0.22 });
+  // Natural jungle grade: gently richer foliage, restrained saturation and contrast.
+  const colourGrade = new HueSaturationEffect({ hue: 0, saturation: 0.075 });
+  const contrastGrade = new BrightnessContrastEffect({ brightness: 0.015, contrast: 0.055 });
   const toneMappingEffect = new ToneMappingEffect({ mode: ToneMappingMode.ACES_FILMIC });
   composer = new EffectComposer(renderer, {
     multisampling: isMobileDevice ? 0 : Math.min(2, renderer.capabilities.maxSamples)
   });
   composer.addPass(new RenderPass(scene, camera));
   composer.addPass(new EffectPass(camera, bloomEffect, vignetteEffect));
+  composer.addPass(new EffectPass(camera, colourGrade, contrastGrade));
   composer.addPass(new EffectPass(camera, toneMappingEffect));
   composer.setSize(viewWidth * activeRenderPixelRatio, viewHeight * activeRenderPixelRatio);
 } catch (postFxError) {
