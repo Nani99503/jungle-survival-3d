@@ -23,17 +23,16 @@ renderer.setClearColor(0x9db8a0, 1);
 renderer.info.autoReset = true;
 renderer.shadowMap.enabled = true; // High-quality directional shadows for the desktop graphics preset.
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMappingExposure = 1.02;
-renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 0.98;
 mount.appendChild(renderer.domElement);
 
 const hemi = new THREE.HemisphereLight(0xc9e4f3, 0x27351f, 1.2);
 scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffe6c2, 2.9);
-sun.position.set(-35, 55, 25);\nsun.target.position.set(0,0,0);
+sun.position.set(-35, 55, 25);
+sun.target.position.set(0,0,0);
 sun.castShadow = true;
 sun.shadow.mapSize.set(3072, 3072);
 sun.shadow.bias = -0.00008;
@@ -45,7 +44,6 @@ sun.shadow.radius = 4;
 sun.shadow.autoUpdate = true;
 sun.target.position.set(0,0,0);
 scene.add(sun,sun.target);
-renderer.toneMappingExposure = 0.92;
 
 // Cinematic CGI/PBR image-based lighting: gives physically based materials
 // soft environmental reflections and richer highlights without external assets.
@@ -325,9 +323,22 @@ grass.receiveShadow = false;
 scene.add(grass);
 
 
-// Broad fern rosettes with tapered fronds; instancing keeps draw calls low.
+// Detailed tropical fern: curved rachis with paired tapered leaflets and a raised terminal tip.
 const fernGeo=new THREE.BufferGeometry(),fernV=[],fernI=[];
-for(let f=0;f<7;f++){const a=f*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),b=f*5;fernV.push(0,0,0,dx*.13,.16,dz*.13,dx*.28,.38,dz*.28,dx*.38,.62,dz*.38,dx*.32,.82,dz*.32);fernI.push(b,b+1,b+2,b+1,b+3,b+2,b+2,b+3,b+4);}
+for(let frond=0;frond<7;frond++){
+  const a=frond*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),base=fernV.length/3;
+  fernV.push(0,0,0,dx*.16,.16,dz*.16,dx*.34,.42,dz*.34,dx*.5,.72,dz*.5,dx*.53,.96,dz*.53);
+  fernI.push(base,base+1,base+2,base+1,base+2,base+3,base+2,base+3,base+4);
+  for(let pair=1;pair<=6;pair++){
+    const t=pair/7,px=dx*(.12+t*.38),pz=dz*(.12+t*.38),py=.12+t*.72;
+    const sideX=-dz,sideZ=dx,leafLen=.19*(1-t*.58);
+    for(const sign of [-1,1]){
+      const b=fernV.length/3;
+      fernV.push(px,py,pz,px+sideX*leafLen*sign+dx*.055,py+.035,pz+sideZ*leafLen*sign+dz*.055,px+sideX*leafLen*.82*sign+dx*.12,py+.01,pz+sideZ*leafLen*.82*sign+dz*.12);
+      fernI.push(b,b+1,b+2);
+    }
+  }
+}
 fernGeo.setAttribute("position",new THREE.Float32BufferAttribute(fernV,3));fernGeo.setIndex(fernI);fernGeo.computeVertexNormals();
 const fernLeafMat=new THREE.MeshStandardMaterial({color:0x568344,roughness:.92,side:THREE.DoubleSide});
 addFoliageWind(fernLeafMat, 0.2, 0.95);
@@ -592,13 +603,18 @@ for(let i=0;i<34;i++){
  const log=new THREE.Mesh(new THREE.CylinderGeometry(.12,.16,1.7+rand()*1.8,7),fallenLogMat);
  log.position.set(x,heightAt(x,z)+.16,z);log.rotation.set((rand()-.5)*.15,rand()*Math.PI,(rand()-.5)*.12);log.castShadow=true;log.receiveShadow=true;scene.add(log);
 }
-const groundLeafGeo=new THREE.SphereGeometry(.22,7,5);
-const leafMatsGround=[0x294d2b,0x456337,0x6b7540,0x755a38].map(color=>new THREE.MeshStandardMaterial({color,roughness:1}));
-const leafInstances=new THREE.InstancedMesh(groundLeafGeo,leafMatsGround[0],420);
-for(let i=0;i<420;i++){
- const a=rand()*Math.PI*2,r=6+rand()*88,x=Math.cos(a)*r,z=Math.sin(a)*r;
- grassDummy.position.set(x,heightAt(x,z)+.035,z);grassDummy.rotation.set(rand()*.25,rand()*Math.PI,rand()*.25);
- const scale=.35+rand()*.85;grassDummy.scale.set(scale,.12*scale,scale*1.5);grassDummy.updateMatrix();leafInstances.setMatrixAt(i,grassDummy.matrix);leafInstances.setColorAt(i,new THREE.Color(leafMatsGround[Math.floor(rand()*leafMatsGround.length)].color));
+// Real flattened leaf silhouettes on the forest floor, with a centre vein and tapered outline.
+const groundLeafGeo=new THREE.BufferGeometry();
+groundLeafGeo.setAttribute("position",new THREE.Float32BufferAttribute([0,0,0,-.12,.008,.2,0,.018,.48,.12,.008,.2,0,.026,.48],3));
+groundLeafGeo.setAttribute("uv",new THREE.Float32BufferAttribute([.5,0,0,.4,.5,1,1,.4,.5,1],2));
+groundLeafGeo.setIndex([0,1,4,1,2,4,2,3,4,3,0,4]);groundLeafGeo.computeVertexNormals();
+const leafGroundMat=new THREE.MeshStandardMaterial({color:0x71804a,roughness:1,side:THREE.DoubleSide});
+const leafInstances=new THREE.InstancedMesh(groundLeafGeo,leafGroundMat,1150);
+for(let i=0;i<1150;i++){
+ const a=rand()*Math.PI*2,r=5+rand()*89,x=Math.cos(a)*r,z=Math.sin(a)*r;
+ grassDummy.position.set(x,heightAt(x,z)+.045,z);grassDummy.rotation.set((rand()-.5)*.08,rand()*Math.PI*2,(rand()-.5)*.08);
+ const scale=.42+rand()*1.25;grassDummy.scale.set(scale,scale,scale*(.72+rand()*.65));grassDummy.updateMatrix();leafInstances.setMatrixAt(i,grassDummy.matrix);
+ leafInstances.setColorAt(i,new THREE.Color().setHSL(.19+rand()*.11,.28+rand()*.28,.19+rand()*.24));
 }
 leafInstances.instanceMatrix.needsUpdate=true;if(leafInstances.instanceColor)leafInstances.instanceColor.needsUpdate=true;scene.add(leafInstances);
 const mistMat=new THREE.MeshBasicMaterial({color:0xc4d4c0,transparent:true,opacity:.06,depthWrite:false,side:THREE.DoubleSide}),mist=[];
