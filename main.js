@@ -150,9 +150,10 @@ const toolSteel = new THREE.MeshStandardMaterial({color:0x9da7a2,metalness:0.72,
 function makeViewArm(x,rotation){
   const arm=new THREE.Group();
   const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(0.075,0.26,3,7),sleeveMat);
-  sleeve.position.set(x,0,0); arm.add(sleeve);
+  sleeve.position.set(x,0,-0.12); arm.add(sleeve);
   const hand=new THREE.Mesh(new THREE.SphereGeometry(0.085,12,10),viewArmMat);
-  hand.position.set(x*1.08,-0.12,-0.12); arm.add(hand);
+  hand.position.set(x*1.08,-0.12,-0.28); arm.add(hand);
+  arm.position.set(0,-0.36,-0.28);
   arm.rotation.z=rotation; viewModel.add(arm); return arm;
 }
 const leftViewArm=makeViewArm(-0.34,-0.28);
@@ -193,7 +194,19 @@ function setCameraMode(firstPerson){
   if(cameraButton){cameraButton.textContent=firstPerson?"VIEW: 1P":"VIEW: 3P";cameraButton.setAttribute("aria-pressed",String(firstPerson));}
   if(hint) hint.textContent=firstPerson?"FIRST PERSON · DRAG TO LOOK · USE THE PAD":"THIRD PERSON · DRAG TO LOOK · USE THE PAD";
 }
-cameraButton?.addEventListener("click",()=>setCameraMode(!state.firstPerson));
+cameraButton?.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();setCameraMode(!state.firstPerson);});
+addEventListener("keydown",e=>{if(e.key.toLowerCase()==="v")setCameraMode(!state.firstPerson);});
+let lookPointer=null,lookLastX=0;
+renderer.domElement.style.touchAction="none";
+renderer.domElement.addEventListener("pointerdown",e=>{
+  if(e.pointerType==="touch" || e.pointerType==="pen"){lookPointer=e.pointerId;lookLastX=e.clientX;renderer.domElement.setPointerCapture(e.pointerId);}
+  else if(e.pointerType==="mouse"){dragging=true;lastX=e.clientX;}
+});
+renderer.domElement.addEventListener("pointermove",e=>{
+  if(lookPointer===e.pointerId){state.yaw-=(e.clientX-lookLastX)*0.006;lookLastX=e.clientX;}
+});
+renderer.domElement.addEventListener("pointerup",e=>{if(lookPointer===e.pointerId)lookPointer=null;});
+renderer.domElement.addEventListener("pointercancel",()=>lookPointer=null);
 
 document.querySelector("#jumpButton")?.addEventListener("click", () => state.jump = 1);
 document.querySelector("#diveButton")?.addEventListener("click", e => { e.currentTarget.textContent = e.currentTarget.textContent === "DIVE" ? "SURFACE" : "DIVE"; if(hint) hint.textContent = "WATER EXPLORATION"; });
@@ -228,8 +241,8 @@ function animate(){
     const eye=new THREE.Vector3(state.x,heightAt(state.x,state.z)+1.62,state.z);
     camera.position.lerp(eye,1-Math.exp(-12*dt));
     camera.rotation.order="YXZ";
-    camera.rotation.set(0,Math.PI+state.yaw,0);
-    viewModel.position.set(0,0,0);
+    camera.lookAt(eye.x+Math.sin(state.yaw),eye.y,eye.z+Math.cos(state.yaw));
+    viewModel.position.set(0,-0.05,-0.55);
     viewModel.rotation.set(Math.sin(clock.elapsedTime*2)*0.008,0,0);
     leftViewArm.rotation.x=state.moving?Math.sin(clock.elapsedTime*10)*0.045:0;
     rightViewArm.rotation.x=state.moving?-Math.sin(clock.elapsedTime*10)*0.045:0;
