@@ -9,6 +9,7 @@ export class HybridCombatController {
     this.attackDuration = 0.78;
     this.lastRigDelta = new Map();
     this.rig = {};
+    this.worldWeaponScale = 1;
   }
 
   bindRig(model) {
@@ -24,8 +25,15 @@ export class HybridCombatController {
       rightUpper: find(["mixamorigrightarm", "rightupperarm", "rightarm"]),
       leftUpper: find(["mixamorigleftarm", "leftupperarm", "leftarm"]),
       rightFore: find(["mixamorigrightforearm", "rightforearm", "rightlowerarm"]),
-      leftFore: find(["mixamorigleftforearm", "leftforearm", "leftlowerarm"])
+      leftFore: find(["mixamorigleftforearm", "leftforearm", "leftlowerarm"]),
+      rightHand: find(["mixamorigrighthand", "righthand", "handr"])
     };
+    if (this.rig.rightHand) {
+      this.rig.rightHand.add(this.options.worldWeaponRoot);
+      this.options.worldWeaponRoot.position.set(0, 0, 0);
+      this.options.worldWeaponRoot.rotation.set(0, 0, 0);
+      this.worldWeaponScale = 0.56;
+    }
   }
 
   clearRigPose() {
@@ -109,7 +117,7 @@ export class HybridCombatController {
     left.rotation.z += (gun ? 0.42 : 0) * equipIn;
 
     // The weapon is parented to the right-hand pivot, so it follows the hand.
-    worldWeaponRoot.scale.setScalar(this.mode === "equip" ? 0.72 + equipIn * 0.28 : 1);
+    worldWeaponRoot.scale.setScalar(this.worldWeaponScale * (this.mode === "equip" ? 0.72 + equipIn * 0.28 : 1));
     worldWeaponRoot.rotation.x = -0.25
       + (this.mode === "equip" ? -0.18 * envelope : 0)
       + (this.mode === "attack" ? (gun ? 0.12 : -0.95) * envelope : 0);
