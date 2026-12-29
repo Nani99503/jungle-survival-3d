@@ -71,6 +71,50 @@ for (let i = 0; i < 90; i++) {
   rock.position.set(Math.cos(a) * r, 0.15, Math.sin(a) * r); rock.scale.y = 0.55; rock.castShadow = true; scene.add(rock);
 }
 
+// Dense, lightweight instanced ground cover for a richer forest floor.
+const grassGeometry = new THREE.ConeGeometry(0.11, 0.62, 3);
+grassGeometry.translate(0, 0.31, 0);
+const grassMaterial = new THREE.MeshStandardMaterial({ color: 0x668b43, roughness: 1, vertexColors: true });
+const grassCount = 2600;
+const grass = new THREE.InstancedMesh(grassGeometry, grassMaterial, grassCount);
+const grassDummy = new THREE.Object3D();
+const grassColor = new THREE.Color();
+for (let i = 0; i < grassCount; i++) {
+  const a = rand() * Math.PI * 2, r = 7 + rand() * 95;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  if (Math.abs(x - 10) < 13 && Math.abs(z + 35) < 9) { grassDummy.position.set(1000, -100, 1000); }
+  else { grassDummy.position.set(x, heightAt(x,z), z); }
+  grassDummy.rotation.y = rand() * Math.PI * 2;
+  const scale = 0.55 + rand() * 1.25;
+  grassDummy.scale.set(scale, scale, scale);
+  grassDummy.updateMatrix();
+  grass.setMatrixAt(i, grassDummy.matrix);
+  grassColor.setHSL(0.23 + rand() * 0.08, 0.35 + rand() * 0.25, 0.28 + rand() * 0.2);
+  grass.setColorAt(i, grassColor);
+}
+grass.instanceMatrix.needsUpdate = true;
+if (grass.instanceColor) grass.instanceColor.needsUpdate = true;
+grass.receiveShadow = true;
+scene.add(grass);
+
+// Scattered low ferns to break up the repeated grass silhouette.
+const fernMaterial = new THREE.MeshStandardMaterial({ color: 0x315e35, roughness: 1, side: THREE.DoubleSide });
+const fernGeometry = new THREE.PlaneGeometry(0.18, 1.1);
+const fernCount = 170;
+const fernInstances = new THREE.InstancedMesh(fernGeometry, fernMaterial, fernCount);
+for (let i = 0; i < fernCount; i++) {
+  const a = rand() * Math.PI * 2, r = 8 + rand() * 88;
+  const x = Math.cos(a) * r, z = Math.sin(a) * r;
+  grassDummy.position.set(x, heightAt(x,z) + 0.48, z);
+  grassDummy.rotation.set((rand()-0.5)*0.7, rand()*Math.PI*2, (rand()-0.5)*0.7);
+  grassDummy.scale.setScalar(0.7 + rand()*1.1);
+  grassDummy.updateMatrix();
+  fernInstances.setMatrixAt(i, grassDummy.matrix);
+}
+fernInstances.instanceMatrix.needsUpdate = true;
+scene.add(fernInstances);
+
+
 const player = new THREE.Group();
 const bodyMat = new THREE.MeshStandardMaterial({ color: 0x526b48, roughness: 0.85 });
 const skinMat = new THREE.MeshStandardMaterial({ color: 0xc58b65, roughness: 0.9 });
