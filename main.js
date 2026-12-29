@@ -1398,9 +1398,13 @@ const streamMaterial = new THREE.ShaderMaterial({
       float wave = waveA * 0.045 + waveB * 0.026;
       p.y += wave;
       vWave = waveA * 0.5 + waveB * 0.5;
+      float slopeX = cos(p.x * 0.48 + p.z * 0.22 + uTime * 1.25) * 0.02112
+                   + cos(p.z * 0.72 - uTime * 0.86 + p.x * 0.16) * 0.00416;
+      float slopeZ = cos(p.x * 0.48 + p.z * 0.22 + uTime * 1.25) * 0.00968
+                   + cos(p.z * 0.72 - uTime * 0.86 + p.x * 0.16) * 0.01872;
       vec4 worldPosition = modelMatrix * vec4(p, 1.0);
       vWorldPosition = worldPosition.xyz;
-      vWorldNormal = normalize(mat3(modelMatrix) * normal);
+      vWorldNormal = normalize(mat3(modelMatrix) * normalize(vec3(-slopeX, 1.0, -slopeZ)));
       gl_Position = projectionMatrix * viewMatrix * worldPosition;
     }
   `,
@@ -1420,6 +1424,9 @@ const streamMaterial = new THREE.ShaderMaterial({
       float sparkle = pow(max(0.0, flowA * flowB * 0.5 + 0.5), 8.0);
       float glintPattern = pow(max(0.0, fineRipples * 0.5 + 0.5), 12.0);
       float bands = smoothstep(0.68, 0.98, sin(vWorldPosition.x * 0.72 + vWorldPosition.z * 1.18 - uTime * 1.55));
+      float causticA = sin(vWorldPosition.x * 2.8 + uTime * 0.72) * sin(vWorldPosition.z * 2.35 - uTime * 0.58);
+      float causticB = sin((vWorldPosition.x + vWorldPosition.z) * 3.1 + uTime * 0.44);
+      float caustics = pow(max(0.0, causticA * 0.5 + causticB * 0.25 + 0.25), 5.0);
       vec3 lightDir = normalize(vec3(-0.42, 0.82, 0.34));
       vec3 halfDir = normalize(lightDir + V);
       float specular = pow(max(dot(N, halfDir), 0.0), 54.0) * (0.35 + sparkle * 0.8);
@@ -1433,6 +1440,9 @@ const streamMaterial = new THREE.ShaderMaterial({
       color += vec3(0.48, 0.68, 0.62) * glintPattern * 0.10;
       color += vec3(0.70, 0.88, 0.78) * (specular + softSpecular);
       color += vec3(0.20, 0.42, 0.38) * fresnel * 0.48;
+      vec3 reflectedCanopy = mix(vec3(0.025, 0.075, 0.065), vec3(0.16, 0.27, 0.18), bands * 0.55 + fresnel * 0.2);
+      color = mix(color, reflectedCanopy, fresnel * 0.28);
+      color += vec3(0.10, 0.27, 0.22) * caustics * (0.16 + depthTint * 0.12);
       gl_FragColor = vec4(color, 0.98);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
